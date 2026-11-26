@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "445999836552",
+    "firebase_url": "https://hidroponik-iot-2026-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "hidroponik-iot-2026",
+    "storage_bucket": "hidroponik-iot-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:445999836552:android:15bb6c7f670d7459559e3d",
+        "android_client_info": {
+          "package_name": "com.example.iot_hidroponik_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "445999836552-7m2jjrkqqeheqdj87a0ik4k1dn86opl0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.iot_hidroponik_app",
+            "certificate_hash": "650a310f2593232637db1c0bbf7ae49f4dc94a8c"
+          }
+        },
+        {
+          "client_id": "445999836552-vrsu63k8lrkrj7ls6odo3vsf9d60vene.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCszFUpELKnZSpTUggVaG3Cu0T-bfNAAGo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "445999836552-vrsu63k8lrkrj7ls6odo3vsf9d60vene.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
