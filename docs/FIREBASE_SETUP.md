@@ -1,0 +1,65 @@
+# Integrasi Firebase Android
+
+Project: `hidroponik-iot-2026` (Spark). Aplikasi Android: `com.example.iot_hidroponik_app`.
+Realtime Database: https://hidroponik-iot-2026-default-rtdb.asia-southeast1.firebasedatabase.app
+Lokasi: Singapore (`asia-southeast1`).
+
+## Sudah dipasang
+
+- `firebase_core`, `firebase_auth`, `firebase_database`, `google_sign_in`, dan `http`.
+- `lib/firebase_options.dart`, `android/app/google-services.json`, plugin Google Services, izin Internet, minimum Android API 24.
+- Login Google dan pemeriksaan `/allowed_users/<uid>` dari server. Akun awal: `nandabagassaputra06@gmail.com`. Izin operator memakai UID akun Firebase dengan login Google dan email terverifikasi.
+- SHA-1 dan SHA-256 debug terdaftar. Sertifikat release harus ditambahkan jika memakai signing key lain.
+- Telemetry langsung, status offline setelah 30 detik, data sensor invalid tetap kosong, dan relay dari snapshot firmware.
+- Riwayat 24 jam / 7 hari / 30 hari, paginasi 500 catatan, urutan timestamp, deduplikasi event, gap sensor invalid, dan salin CSV.
+- Perintah melalui transaksi REST ETag (GET lalu conditional PUT), tanpa antrean offline SDK atau retry otomatis. Mailbox terisi atau konflik ETag membatalkan pengiriman. Hasil menunggu telemetry dengan boot ID sama, sequence naik, dan command cocok. Timeout bukan bukti pompa belum berjalan; periksa alat sebelum mengulang.
+- Kalibrasi hanya dibuka setelah `SETPOMPA:0` dikonfirmasi. Pengaktifan sirkulasi memerlukan tindakan pengguna setelah probe dan selang dikembalikan. Test 10 detik memakai `TEST10`, simpan volume memakai `CALPUMP`.
+- Mode simulasi tetap tersedia secara eksplisit dan tidak menulis ke perangkat.
+
+## Aturan database
+
+`firebase/database.rules.json` telah dideploy. Sumbernya adalah kontrak firmware di workspace Hidroponik. Ekspresi flag sensor dikoreksi menjadi perbandingan boolean eksplisit agar lolos compiler Firebase. Akses publik ditutup; permintaan tanpa login ke telemetry menghasilkan HTTP 401.
+
+Operator terdaftar membaca telemetry/riwayat dan menulis command. Akun ESP32 hanya menulis telemetry, append history, dan mengosongkan command. Whitelist hanya diubah administrator. Tidak ada aturan test mode publik.
+
+## Mencoba di HP
+
+1. Pasang `build/app/outputs/flutter-apk/app-debug.apk` atau jalankan `flutter run`.
+2. Pilih Masuk dengan Google dan akun awal di atas. Pengujian login akun pada HP ditunda sesuai pilihan pemilik.
+3. Tanpa ESP32 terhubung, dashboard menampilkan Offline dan tombol perangkat dinonaktifkan. Ini tidak menunjukkan kegagalan konfigurasi Flutter.
+
+## ESP32, tahap berikutnya
+
+Firmware `HidroponikESP32/config.h` saat integrasi masih memiliki konfigurasi Firebase dan akun perangkat kosong. Firmware tidak diubah atau diflash pada pekerjaan integrasi Flutter ini.
+
+Sebelum pengujian alat nyata: aktifkan provider Email/Password untuk perangkat, buat akun ESP32 di Firebase Authentication, lalu daftarkan UID-nya di `/allowed_devices/<uid> = true` melalui administrator. Isi API key project, host database, email/password perangkat, serta Wi-Fi pada konfigurasi firmware secara lokal. Jangan menempelkan password ke chat atau menyimpan kredensial perangkat pada Flutter.
+
+Saat firmware terhubung, pastikan telemetry memakai schema 1 dan timestamp NTP milidetik. Sirkulasi harus tetap OFF saat boot. Uji relay dan kalibrasi secara fisik mengikuti kontrak firmware. Aplikasi tidak menyediakan akun perangkat atau data telemetry palsu untuk melewati pengujian ini.
+
+## Verifikasi
+
+- `flutter analyze`: tanpa temuan.
+- `flutter test`: 18 tes lolos, termasuk parser sensor kosong, freshness, acknowledgement, mailbox sibuk/konflik, token di error, serta UI demo light/dark.
+- `flutter build apk --debug`: berhasil.
+- Emulator Android API 33 membuka layar login dengan Firebase aktif.
+- Deploy rules berhasil, akses tanpa login ditolak HTTP 401.
+- Login akun Google pada HP dan pengujian pompa/sensor fisik belum dilakukan.
+
+Referensi: [setup Flutter](https://firebase.google.com/docs/flutter/setup), [Google Sign-In](https://firebase.google.com/docs/auth/flutter/federated-auth), [conditional REST requests](https://firebase.google.com/docs/database/rest/save-data#section-conditional-requests).
+
+## Menambah atau mencabut pengguna berdasarkan UID
+
+1. Anggota login Google di aplikasi sekali agar akun muncul di Firebase Authentication. Akun belum terdaftar tetap kembali ke login dengan pesan penolakan.
+2. Firebase Console → Authentication → Users → cari email anggota → salin User UID.
+3. Realtime Database → Data → `allowed_users` → tambah child dengan key UID dan value boolean `true`, bukan string.
+4. Anggota mencoba login kembali. Ubah value menjadi `false` untuk mencabut izin.
+
+```json
+{"allowed_users": {"UID_DARI_AUTHENTICATION": true}}
+```
+
+Rules hanya memakai UID, tidak ada fallback ke `allowed_emails`. Data whitelist email lama disimpan sebagai cadangan dan tidak memberi izin akses. Whitelist ESP32 tetap `/allowed_devices/<uid>`. Daftar hanya dapat diubah administrator; pengguna hanya boleh membaca entri UID sendiri.
+
+Tes rules lokal: jalankan `firebase emulators:exec --only database --project demo-hidroponik-whitelist --config firebase.rules-test.json "node test/uid_whitelist_rules_test.cjs"`. Tes hanya memakai emulator localhost dan project demo. UID terdaftar diterima; UID lain dengan email yang sama, email belum diverifikasi, provider password, value false/string, izin email saja, dan akses anonim ditolak.
+
+Penolakan akses: pengguna kembali ke halaman login dengan pesan email belum diizinkan di bawah tombol Google. Sesi akun yang ditolak ditutup; pesan lama dibersihkan saat mencoba login berikutnya. Tes widget memeriksa pesan pada tema terang/gelap di lebar 390 px dan tombol coba login kembali.
