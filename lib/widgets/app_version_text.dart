@@ -5,7 +5,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'hydro_widgets.dart';
 
 class AppVersionText extends StatefulWidget {
-  const AppVersionText({super.key});
+  final String prefix;
+  final String suffix;
+  final TextAlign? textAlign;
+  const AppVersionText({
+    super.key,
+    this.prefix = '',
+    this.suffix = '',
+    this.textAlign,
+  });
 
   @override
   State<AppVersionText> createState() => _AppVersionTextState();
@@ -39,9 +47,13 @@ class _AppVersionTextState extends State<AppVersionText> {
   @override
   Widget build(BuildContext context) => FutureBuilder<String>(
     future: _version,
-    builder: (context, snapshot) => Text(
-      snapshot.data ?? 'Memuat versiâ€¦',
-      style: TextStyle(fontSize: 11, color: muted(context)),
-    ),
+    builder: (context, snapshot) {
+      final label = snapshot.data ?? 'Memuat versi…';
+      return Text(
+        '${widget.prefix}$label${widget.suffix}',
+        textAlign: widget.textAlign,
+        style: TextStyle(fontSize: 12, color: muted(context)),
+      );
+    },
   );
 }

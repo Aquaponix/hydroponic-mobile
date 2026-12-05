@@ -241,6 +241,27 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": false
       }
+    },
+    "fcm_tokens": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('allowed_users').child(auth.uid).val() === true",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com' && auth.token.email_verified === true && root.child('allowed_users').child(auth.uid).val() === true",
+        "$tokenKey": {
+          ".validate": "$tokenKey.matches(/^t_[0-9a-f]{16}$/) && newData.hasChildren([\"token\",\"platform\",\"updated_at\"])",
+          "token": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 512"
+          },
+          "platform": {
+            ".validate": "newData.isString() && (newData.val() === 'android' || newData.val() === 'ios')"
+          },
+          "updated_at": {
+            ".validate": "newData.isNumber() && newData.val() >= 1704067200000 && newData.val() <= now + 300000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
