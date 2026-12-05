@@ -47,16 +47,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
             const SizedBox(width: 10),
             IconButton.outlined(
-              tooltip: 'Ekspor data contoh',
+              tooltip: 'Ekspor CSV',
               onPressed: () => _export(context, ph, tds, temp, hum),
-              icon: const Icon(Icons.file_download_outlined, size: 20),
+              icon: const Icon(Icons.download_rounded, size: 20),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        Text(
-          '↻ Data contoh • ESP32 Node-01',
-          style: TextStyle(color: muted(context), fontSize: 11),
         ),
         gap,
         _chart(
@@ -80,37 +75,42 @@ class _HistoryScreenState extends State<HistoryScreen> {
         _chart(
           context,
           'Tren TDS Nutrisi',
-          const Color(0xFF036A96),
+          infoBlue(context),
           '${average(tds).round()} ppm',
           StatusBadge('Target ${widget.c.savedTds.round()}', neutral: true),
           TrendChart(
             values: tds,
             min: 700,
             max: math.max(1150, widget.c.savedTds + 100),
-            color: const Color(0xFF036A96),
+            color: infoBlue(context),
             times: times,
             target: widget.c.savedTds,
           ),
           'Garis putus-putus: target',
-          'Data nutrisi simulasi',
+          '',
         ),
         gap,
         HydroCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const CardHeading(
+              CardHeading(
                 'Suhu & Kelembapan',
-                subtitle: 'Sensor Ruang: DHT22',
-                icon: Icons.device_thermostat,
-                color: Color(0xFFD97706),
+                icon: Icons.thermostat_rounded,
+                color: warning(context),
               ),
               const SizedBox(height: 12),
-              const Wrap(
+              Wrap(
                 spacing: 8,
                 children: [
-                  StatusBadge('26.4°C', color: Color(0xFFD97706)),
-                  StatusBadge('68.5%', color: Color(0xFF0284C7)),
+                  StatusBadge(
+                    '${temp.last.toStringAsFixed(1)}°C',
+                    color: warning(context),
+                  ),
+                  StatusBadge(
+                    '${hum.last.toStringAsFixed(1)}%',
+                    color: infoBlue(context),
+                  ),
                 ],
               ),
               gap,
@@ -119,13 +119,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 secondary: hum,
                 min: 22,
                 max: 31,
-                color: const Color(0xFFD97706),
+                color: warning(context),
                 times: times,
-              ),
-              Divider(height: 24, color: border(context)),
-              Text(
-                'Suhu: sumbu kiri (°C) • Kelembapan: kanan (%)',
-                style: TextStyle(fontSize: 10, color: muted(context)),
               ),
             ],
           ),
@@ -136,19 +131,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
-            letterSpacing: -.5,
+            letterSpacing: -.2,
           ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          'Contoh riwayat dan aktivitas sesi simulasi',
-          style: TextStyle(color: muted(context), fontSize: 11),
         ),
         gap,
         for (final log in widget.c.logs) ...[
           _log(
             context,
-            Icons.task_alt,
+            Icons.task_alt_rounded,
             log,
             'Perintah pada sesi simulasi',
             'Baru',
@@ -158,16 +148,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ],
         _log(
           context,
-          Icons.water_drop_outlined,
+          Icons.water_drop_rounded,
           'Dosing Nutrisi AB Selesai',
-          'Pompa R3 & R4 aktif 1.2 dtk (TDS 875 → 990 ppm)',
+          'Pompa R3 & R4 aktif 1.2 detik (TDS 875 → 990 ppm)',
           '14:32',
           'Relay 3 & 4',
         ),
         gap,
         _log(
           context,
-          Icons.science_outlined,
+          Icons.science_rounded,
           'Kalibrasi Sensor pH 7.0',
           'Offset tersimpan 2.512 V via Kalibrasi',
           '12:15',
@@ -176,18 +166,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
         gap,
         _log(
           context,
-          Icons.science_outlined,
+          Icons.science_rounded,
           'Dosing pH Down Selesai',
-          'Pompa R2 aktif 0.8 dtk (pH 6.42 → 6.02)',
+          'Pompa R2 aktif 0.8 detik (pH 6.42 → 6.02)',
           '09:40',
           'Relay 2',
         ),
         gap,
         _log(
           context,
-          Icons.sync,
+          Icons.sync_rounded,
           'Pompa Sirkulasi Dinyalakan',
-          'Contoh perintah manual Relay 5',
+          'Perintah manual Relay 5',
           '06:00',
           'Info',
         ),
@@ -231,13 +221,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               TextSpan(
                 text: 'Rata-rata: ',
-                style: TextStyle(color: muted(context), fontSize: 12),
+                style: TextStyle(color: muted(context), fontSize: 13),
               ),
               TextSpan(
                 text: avg,
                 style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w700,
+                  fontFeatures: tabularFigures,
                 ),
               ),
             ],
@@ -253,12 +244,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
             Text(
               left,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 12,
                 color: color,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            Text(right, style: TextStyle(fontSize: 10, color: muted(context))),
+            if (right.isNotEmpty)
+              Text(
+                right,
+                style: TextStyle(fontSize: 12, color: muted(context)),
+              ),
           ],
         ),
       ],
@@ -276,7 +271,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         IconTile(icon),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +283,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     child: Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -296,7 +291,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const SizedBox(width: 6),
                   Text(
                     time,
-                    style: TextStyle(fontSize: 10, color: muted(context)),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: muted(context),
+                      fontFeatures: tabularFigures,
+                    ),
                   ),
                 ],
               ),
@@ -304,22 +303,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Text(
                 subtitle,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12.5,
                   color: muted(context),
-                  height: 1.6,
+                  height: 1.5,
                 ),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  const StatusBadge('Demo'),
-                  const Spacer(),
-                  Text(
-                    tag,
-                    style: TextStyle(fontSize: 10, color: muted(context)),
-                  ),
-                ],
-              ),
+              StatusBadge(tag, neutral: true),
             ],
           ),
         ),
