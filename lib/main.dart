@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'firebase_options.dart';
+import 'services/fcm_service.dart';
 import 'services/firebase_telemetry_service.dart';
 
 import 'controllers/app_controller.dart';
@@ -16,11 +18,21 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     final service = FirebaseTelemetryService(
       auth: FirebaseAuth.instance,
       database: FirebaseDatabase.instance,
     );
-    runApp(MyApp(service: service));
+    final pushNotifications = FcmService(
+      messaging: FirebaseMessaging.instance,
+      database: FirebaseDatabase.instance,
+    );
+    try {
+      await pushNotifications.initialize();
+    } catch (_) {
+      // Allow the app to launch normally even if FCM setup fails temporarily.
+    }
+    runApp(MyApp(service: service, pushNotifications: pushNotifications));
   } catch (e) {
     runApp(
       MaterialApp(
@@ -39,7 +51,8 @@ Future<void> main() async {
 
 class MyApp extends StatefulWidget {
   final FirebaseTelemetryService? service;
-  const MyApp({super.key, this.service});
+  final PushNotificationService? pushNotifications;
+  const MyApp({super.key, this.service, this.pushNotifications});
   @override
   State<MyApp> createState() => _MyAppState();
 }
@@ -49,7 +62,10 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-    controller = AppController(service: widget.service);
+    controller = AppController(
+      service: widget.service,
+      pushNotifications: widget.pushNotifications,
+    );
   }
 
   @override

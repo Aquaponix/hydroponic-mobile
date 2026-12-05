@@ -6,19 +6,55 @@ import '../widgets/hydro_widgets.dart';
 class DashboardScreen extends StatelessWidget {
   final AppController c;
   const DashboardScreen({super.key, required this.c});
+
+  static const _dangerStates = {'SNS ERR', 'DOSE LIMIT', 'TDS LIMIT'};
+  static const _warningStates = {'WARMUP', 'PAUSED R5', 'CAL HOLD'};
+
+  Color? _stateColor(BuildContext context, String state) {
+    if (_dangerStates.contains(state)) return danger(context);
+    if (_warningStates.contains(state) || state.startsWith('TEST')) {
+      return warning(context);
+    }
+    return null;
+  }
+
+  (String, Color) _operationMode(BuildContext context, String state) {
+    if (!c.online) return ('Offline', danger(context));
+    if (state == 'CAL HOLD') return ('Kalibrasi', warning(context));
+    if (state == 'PAUSED R5') return ('Dijeda', warning(context));
+    if (state.startsWith('TEST')) return ('Uji Manual', warning(context));
+    if (_dangerStates.contains(state)) return ('Proteksi', danger(context));
+    return ('Otomatis', green(context));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = c.service.current;
+    final sensorsOk = t.phOk && t.tdsOk && t.dhtOk;
+    final stateColor = _stateColor(context, t.state);
+    final stateNeutral = !c.online || t.state == 'Belum ada data';
+    final (modeLabel, modeColor) = _operationMode(context, t.state);
     return ListView(
       key: const PageStorageKey('dashboard'),
       padding: const EdgeInsets.all(16),
       children: [
-        if (c.online) ...[
+        if (!c.online) ...[
           InfoBanner(
-            t.phOk && t.tdsOk && t.dhtOk
+            'ESP32 offline atau data telemetry lebih dari 30 detik.',
+            icon: Icons.wifi_off_rounded,
+            color: danger(context),
+          ),
+          gap,
+        ] else ...[
+          InfoBanner(
+            sensorsOk
                 ? 'Semua Sensor Normal'
                 : 'Periksa sensor: data tidak valid',
-            success: t.phOk && t.tdsOk && t.dhtOk,
+            icon: sensorsOk
+                ? Icons.verified_user_rounded
+                : Icons.warning_rounded,
+            success: sensorsOk,
+            color: sensorsOk ? null : warning(context),
           ),
           gap,
         ],
@@ -31,8 +67,10 @@ class DashboardScreen extends StatelessWidget {
                 t.ph?.toStringAsFixed(2) ?? '--',
                 '',
                 'Target ${c.savedPh.toStringAsFixed(2)}',
-                badge: c.live ? (c.online ? 'Terukur' : 'Data lama') : 'Ideal',
-                ok: c.online,
+                badge: c.live && !c.online ? 'Data lama' : null,
+                badgeNeutral: true,
+                ok: c.online && t.phOk,
+                fault: c.online && !t.phOk,
               ),
             ),
             const SizedBox(width: 12),
@@ -42,8 +80,10 @@ class DashboardScreen extends StatelessWidget {
                 t.tds?.round().toString() ?? '--',
                 'ppm',
                 'Target ${c.savedTds.round()}',
-                badge: c.live ? (c.online ? 'Terukur' : 'Data lama') : 'Ideal',
-                ok: c.online,
+                badge: c.live && !c.online ? 'Data lama' : null,
+                badgeNeutral: true,
+                ok: c.online && t.tdsOk,
+                fault: c.online && !t.tdsOk,
               ),
             ),
           ],
@@ -57,8 +97,8 @@ class DashboardScreen extends StatelessWidget {
                 'Suhu',
                 t.temp?.toStringAsFixed(1) ?? '--',
                 '°C',
-                'Kondisi',
-                badge: c.live ? (c.online ? 'Terukur' : 'Data lama') : 'Normal',
+                c.live && !c.online ? 'Data lama' : null,
+                fault: c.online && !t.dhtOk,
               ),
             ),
             const SizedBox(width: 12),
@@ -67,8 +107,8 @@ class DashboardScreen extends StatelessWidget {
                 'Kelembapan',
                 t.hum?.toStringAsFixed(1) ?? '--',
                 '%',
-                'Kondisi',
-                badge: c.live ? (c.online ? 'Terukur' : 'Data lama') : 'Normal',
+                c.live && !c.online ? 'Data lama' : null,
+                fault: c.online && !t.dhtOk,
               ),
             ),
           ],
@@ -80,8 +120,12 @@ class DashboardScreen extends StatelessWidget {
             children: [
               CardHeading(
                 'Status Fuzzy Sugeno',
-                icon: Icons.memory,
-                trailing: StatusBadge(t.state),
+                icon: Icons.memory_rounded,
+                trailing: StatusBadge(
+                  t.state,
+                  color: stateColor,
+                  neutral: stateColor == null && stateNeutral,
+                ),
               ),
               gap,
               SoftBox(
@@ -94,7 +138,7 @@ class DashboardScreen extends StatelessWidget {
                             'Cooldown Mixing',
                             style: TextStyle(
                               color: muted(context),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -103,13 +147,14 @@ class DashboardScreen extends StatelessWidget {
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
+                            fontFeatures: tabularFigures,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 10),
                     LinearProgressIndicator(
-                      value: t.mixSeconds / 60,
+                      value: (t.mixSeconds / 60).clamp(0.0, 1.0),
                       minHeight: 7,
                       backgroundColor: border(context),
                       color: green(context),
@@ -130,15 +175,16 @@ class DashboardScreen extends StatelessWidget {
                             'Dosing terakhir',
                             style: TextStyle(
                               color: muted(context),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
-                          const SizedBox(height: 7),
+                          const SizedBox(height: 6),
                           Text(
-                            '${(t.lastDoseMs / 1000).toStringAsFixed(1)} dtk',
+                            '${(t.lastDoseMs / 1000).toStringAsFixed(1)} detik',
                             style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w600,
+                              fontFeatures: tabularFigures,
                             ),
                           ),
                         ],
@@ -153,16 +199,16 @@ class DashboardScreen extends StatelessWidget {
                             'Mode Operasi',
                             style: TextStyle(
                               color: muted(context),
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
-                          const SizedBox(height: 7),
+                          const SizedBox(height: 6),
                           Text(
-                            'Otomatis',
+                            modeLabel,
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w600,
-                              color: green(context),
+                              color: modeColor,
                             ),
                           ),
                         ],
@@ -180,33 +226,19 @@ class DashboardScreen extends StatelessWidget {
             children: [
               const CardHeading(
                 'Status Pompa & Aktuator',
-                icon: Icons.water_drop_outlined,
-                trailing: StatusBadge('5 Relay', neutral: true),
+                icon: Icons.water_drop_rounded,
               ),
               gap,
               SoftBox(
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Pompa Sirkulasi (Relay 5)',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            'Sirkulasi Utama',
-                            style: TextStyle(
-                              color: muted(context),
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
+                    const Expanded(
+                      child: Text(
+                        'Pompa Sirkulasi (Relay 5)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     StatusBadge(
@@ -226,19 +258,22 @@ class DashboardScreen extends StatelessWidget {
                         if (col == 1) const SizedBox(width: 10),
                         Expanded(
                           child: Container(
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               border: Border.all(color: border(context)),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   '${AppController.pumpNames[row * 2 + col]} (R${row * 2 + col + 1})',
-                                  style: const TextStyle(fontSize: 11),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
-                                const SizedBox(height: 7),
+                                const SizedBox(height: 8),
                                 StatusBadge(
                                   (c.live
                                           ? t.raw['r${row * 2 + col + 1}'] ==
@@ -261,83 +296,96 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          c.live
-              ? (c.online
-                    ? 'Data langsung dari ESP32'
-                    : 'Data terakhir • ESP32 belum terhubung')
-              : 'Data simulasi • Belum terhubung ke perangkat',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: muted(context), fontSize: 10),
-        ),
       ],
     );
   }
 }
 
 class _Metric extends StatelessWidget {
-  final String label, value, unit, footer, badge;
+  final String label, value, unit;
+  final String? footer;
+  final String? badge;
   final bool ok;
+  final bool fault;
+  final bool badgeNeutral;
   const _Metric(
     this.label,
     this.value,
     this.unit,
     this.footer, {
-    required this.badge,
+    this.badge,
     this.ok = false,
+    this.fault = false,
+    this.badgeNeutral = false,
   });
   @override
-  Widget build(BuildContext context) => HydroCard(
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(color: muted(context), fontSize: 13),
-              ),
-            ),
-            if (ok) const StatusBadge('OK'),
-          ],
-        ),
-        const SizedBox(height: 16),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: value,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1,
+  Widget build(BuildContext context) {
+    final hasBottom = footer != null || badge != null;
+    return HydroCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: muted(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                TextSpan(
-                  text: unit.isEmpty ? '' : ' $unit',
-                  style: TextStyle(fontSize: 15, color: muted(context)),
-                ),
-              ],
+              ),
+              if (fault)
+                StatusBadge('Error', color: danger(context))
+              else if (ok)
+                const StatusBadge('OK'),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: value,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
+                      fontFeatures: tabularFigures,
+                    ),
+                  ),
+                  TextSpan(
+                    text: unit.isEmpty ? '' : ' $unit',
+                    style: TextStyle(fontSize: 15, color: muted(context)),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        Divider(height: 25, color: subtle(context)),
-        Wrap(
-          spacing: 5,
-          runSpacing: 5,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(footer, style: TextStyle(fontSize: 11, color: muted(context))),
-            StatusBadge(badge),
+          if (hasBottom) ...[
+            Divider(height: 22, color: subtle(context)),
+            Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (footer != null)
+                  Text(
+                    footer!,
+                    style: TextStyle(fontSize: 12, color: muted(context)),
+                  ),
+                if (badge != null) StatusBadge(badge!, neutral: badgeNeutral),
+              ],
+            ),
           ],
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
