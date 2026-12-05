@@ -88,7 +88,7 @@ void main() {
     c.dark = true;
     c.refresh();
     await shot('08-profil-dark', 1300);
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Beranda').last);
     await shot('09-dashboard-dark', 1200);

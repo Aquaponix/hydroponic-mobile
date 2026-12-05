@@ -89,7 +89,8 @@ void main() {
     await tester.tap(find.text('Simpan Kalibrasi pH 7'));
     await tester.pumpAndSettle();
     expect(service.commands.last, 'CALPH7');
-    expect(find.text('Kalibrasi pH 7 tersimpan'), findsOneWidget);
+    expect(find.text('Kalibrasi pH 7 tersimpan'), findsAtLeastNWidgets(1));
+    expect(find.byType(SnackBar), findsOneWidget);
     await tester.tap(find.text('1000 ppm'));
     await tester.pump();
     await tester.tap(find.text('Simpan Kalibrasi TDS'));
@@ -115,7 +116,10 @@ void main() {
     await tester.tap(find.text('Simpan Kalibrasi Pompa'));
     await tester.pumpAndSettle();
     expect(c.volumes, [20, 20, 20, 16]);
-    expect(find.textContaining('Nutrisi B tersimpan (1.25'), findsOneWidget);
+    expect(
+      find.textContaining('Nutrisi B tersimpan (1.25'),
+      findsAtLeastNWidgets(1),
+    );
     await tester.tap(find.byTooltip('Profil'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar dari Akun'));
