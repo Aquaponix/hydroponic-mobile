@@ -39,47 +39,20 @@ class LoginScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -1.2,
+                        letterSpacing: -.4,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        border: Border.all(color: border(context)),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.circle, size: 9, color: green(context)),
-                          const SizedBox(width: 8),
-                          Text(
-                            'ESP32 IoT Platform',
-                            style: TextStyle(
-                              color: muted(context),
-                              fontWeight: FontWeight.w500,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 10),
                     Text(
-                      'Pantau & kendalikan nutrisi ESP32 secara real-time dengan kendali logika cerdas Fuzzy Sugeno.',
+                      'Monitoring sensor & kendali nutrisi otomatis.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
                         color: muted(context),
-                        height: 1.8,
+                        height: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 32),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton(
@@ -146,34 +119,37 @@ class LoginScreen extends StatelessWidget {
                         ),
                       ),
                     if (busy) const LinearProgressIndicator(),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Akses terbatas untuk email yang terdaftar.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, color: muted(context)),
-                    ),
+                    const SizedBox(height: 10),
                     TextButton(
                       onPressed: busy ? null : onDemo,
-                      child: const Text(
+                      child: Text(
                         'Jelajahi Simulasi',
-                        style: TextStyle(fontSize: 12),
+                        style: TextStyle(
+                          color: green(context),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const Spacer(flex: 3),
                     const SizedBox(height: 24),
                     const AppVersionText(),
+                    const SizedBox(height: 4),
                     TextButton(
                       onPressed: busy
                           ? null
-                          : onLogin ??
-                                () => showInformation(
-                                  context,
-                                  'Izin Akses',
-                                  'Hubungi pengelola sistem untuk mendaftarkan email Google Anda. Kontak admin belum dikonfigurasi.',
-                                ),
+                          : () => showInformation(
+                              context,
+                              'Izin Akses',
+                              'Hubungi pengelola sistem untuk mendaftarkan akun Google Anda ke daftar UID yang diizinkan.',
+                            ),
                       child: Text(
                         'Butuh izin akses? Hubungi Admin ↗',
-                        style: TextStyle(color: green(context), fontSize: 12),
+                        style: TextStyle(
+                          color: green(context),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
