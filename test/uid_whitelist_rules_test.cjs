@@ -45,5 +45,16 @@ async function main() {
   assert.equal((await request('/hidroponik/command', {jwt: token('outsider@gmail.com', true, 'google.com', 'outsider'), method: 'PUT', body: 'SETPOMPA:1'})).status, 401);
   assert.equal((await request('/hidroponik/command', {jwt: token('device@local.test', true, 'password', 'device'), method: 'PUT', body: ''})).status, 200);
   console.log('PASS: listed UID conditional command accepted; outsider denied; device clear retained');
+  const fcmPath = '/fcm_tokens/member/t_0123456789abcdef';
+  const validTokenPayload = {token: 'fcm-device-token-abc', platform: 'android', updated_at: Date.now()};
+  assert.equal((await request(fcmPath, {jwt: member, method: 'PUT', body: validTokenPayload})).status, 200);
+  assert.equal((await request(fcmPath, {jwt: member})).status, 200);
+  assert.equal((await request('/fcm_tokens/other/t_0123456789abcdef', {jwt: member, method: 'PUT', body: validTokenPayload})).status, 401);
+  assert.equal((await request(fcmPath, {jwt: token('outsider@gmail.com', true, 'google.com', 'outsider'), method: 'PUT', body: validTokenPayload})).status, 401);
+  assert.equal((await request(fcmPath, {jwt: token('device@local.test', true, 'password', 'device'), method: 'PUT', body: validTokenPayload})).status, 401);
+  assert.equal((await request('/fcm_tokens/member/bad-key', {jwt: member, method: 'PUT', body: validTokenPayload})).status, 401);
+  assert.equal((await request(fcmPath, {jwt: member, method: 'PUT', body: {...validTokenPayload, extra: 1}})).status, 401);
+  assert.equal((await request(fcmPath, {jwt: member, method: 'DELETE'})).status, 200);
+  console.log('PASS: fcm_tokens owner-only validated write/delete accepted; cross-user/outsider/device/invalid denied');
 }
 main().catch(error => {console.error(error.message); process.exitCode = 1;});
