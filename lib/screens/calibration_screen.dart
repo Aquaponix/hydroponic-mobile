@@ -20,7 +20,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     final leading = <Widget>[
       Segments(
         labels: const ['Sensor (pH & TDS)', 'Pompa (Dosing)'],
-        icons: const [Icons.sensors, Icons.water_drop_outlined],
+        icons: const [Icons.sensors_rounded, Icons.water_drop_rounded],
         selected: tab,
         onChanged: (v) => setState(() => tab = v),
       ),
