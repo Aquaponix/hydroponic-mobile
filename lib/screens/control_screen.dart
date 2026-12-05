@@ -23,60 +23,38 @@ class _ControlScreenState extends State<ControlScreen> {
     key: formKey,
     child: ListView(
       key: const PageStorageKey('controls'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.all(16),
       children: [
-        HydroCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-          child: Row(
-            children: [
-              Icon(Icons.circle, size: 8, color: green(context)),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'ESP32-WROOM-32U',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-              ),
-              StatusBadge(c.connectionLabel, neutral: !c.online),
-            ],
-          ),
-        ),
-        gap,
         HydroCard(
           child: Column(
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Pompa Sirkulasi (Relay 5)',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Sirkulasi tandon ke paralon\n24 jam / manual',
-                          style: TextStyle(
-                            color: muted(context),
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
+                  const Expanded(
+                    child: CardHeading(
+                      'Pompa Sirkulasi (Relay 5)',
+                      icon: Icons.water_drop_rounded,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Switch(
                     value: c.pump,
-                    onChanged: c.busy || !c.online ? null : c.setPump,
+                    onChanged: c.busy || !c.online
+                        ? null
+                        : (v) async {
+                            await c.setPump(v);
+                            if (context.mounted) {
+                              showActionSnackBar(
+                                context,
+                                c.status,
+                                isError: !c.lastCommandSucceeded,
+                              );
+                            }
+                          },
                     thumbIcon: WidgetStatePropertyAll(
                       Icon(
-                        Icons.power_settings_new,
+                        Icons.power_settings_new_rounded,
                         size: 16,
                         color: green(context),
                       ),
@@ -84,14 +62,14 @@ class _ControlScreenState extends State<ControlScreen> {
                   ),
                 ],
               ),
-              Divider(height: 28, color: border(context)),
+              Divider(height: 24, color: border(context)),
               Row(
                 children: [
                   Icon(
                     c.pump
-                        ? Icons.check_circle_outline
-                        : Icons.pause_circle_outline,
-                    color: green(context),
+                        ? Icons.check_circle_rounded
+                        : Icons.pause_circle_rounded,
+                    color: c.pump ? green(context) : muted(context),
                     size: 18,
                   ),
                   const SizedBox(width: 6),
@@ -99,7 +77,7 @@ class _ControlScreenState extends State<ControlScreen> {
                     child: Text(
                       'Relay 5 ${c.pump ? 'Aktif' : 'Nonaktif'}',
                       style: TextStyle(
-                        color: green(context),
+                        color: c.pump ? green(context) : muted(context),
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -117,10 +95,9 @@ class _ControlScreenState extends State<ControlScreen> {
             children: [
               const CardHeading(
                 'Pengaturan Setpoint Target',
-                subtitle: 'Logika dosing otomatis Fuzzy Sugeno',
-                trailing: Icon(Icons.tune, color: Color(0xFF64748B)),
+                icon: Icons.tune_rounded,
               ),
-              Divider(height: 30, color: border(context)),
+              Divider(height: 26, color: border(context)),
               NumberControl(
                 label: 'Target pH',
                 value: c.ph,
@@ -131,13 +108,13 @@ class _ControlScreenState extends State<ControlScreen> {
                 slider: true,
                 unit: 'pH',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               _Help(
-                'Zona ideal nutrisi: 5.65–6.35 pH',
-                Icons.info_outline,
-                Colors.blue,
+                'Ideal: 5.65–6.35 pH',
+                Icons.info_rounded,
+                infoBlue(context),
               ),
-              Divider(height: 36, color: border(context)),
+              Divider(height: 32, color: border(context)),
               NumberControl(
                 label: 'Target TDS',
                 value: c.tds,
@@ -148,22 +125,24 @@ class _ControlScreenState extends State<ControlScreen> {
                 slider: true,
                 unit: 'ppm',
               ),
-              const SizedBox(height: 12),
-              _Help(
-                'Dosing nutrisi otomatis mengikuti target pada ESP32.',
-                Icons.bolt,
-                Colors.orange,
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
               PrimaryAction(
                 'Simpan Target ke ESP32',
-                icon: Icons.send_outlined,
+                icon: Icons.send_rounded,
+                loading: c.busy,
                 onPressed: c.busy || !c.online
                     ? null
-                    : () {
+                    : () async {
                         if (formKey.currentState!.validate()) {
                           FocusScope.of(context).unfocus();
-                          c.targets();
+                          await c.targets();
+                          if (context.mounted) {
+                            showActionSnackBar(
+                              context,
+                              c.status,
+                              isError: !c.lastCommandSucceeded,
+                            );
+                          }
                         }
                       },
               ),
@@ -175,79 +154,65 @@ class _ControlScreenState extends State<ControlScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const CardHeading('Uji Manual Pompa (2 Detik)'),
-              gap,
-              SoftBox(
-                child: Text(
-                  'Menyalakan relay selama 2 detik untuk priming selang atau cek mekanik pompa.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: muted(context),
-                  ),
-                ),
+              const CardHeading(
+                'Uji Manual Pompa (2 Detik)',
+                icon: Icons.play_circle_rounded,
               ),
               const SizedBox(height: 8),
               for (int i = 0; i < 5; i++) ...[
                 if (i > 0) Divider(color: border(context), height: 1),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Row(
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pompa ${AppController.pumpNames[i]} (R${i + 1})',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              [
-                                'Peristaltik · Basa',
-                                'Peristaltik · Asam',
-                                'AB Mix · Stok A',
-                                'AB Mix · Stok B',
-                                'Submersible AC Pump',
-                              ][i],
-                              style: TextStyle(
-                                color: muted(context),
-                                fontSize: 10,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          'Pompa ${AppController.pumpNames[i]} (R${i + 1})',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       OutlinedButton(
-                        onPressed: c.busy || !c.online
+                        onPressed: c.busy || c.isTestingPump || !c.online
                             ? null
-                            : () => c.test(i + 1),
+                            : () async {
+                                await c.test(i + 1);
+                                if (context.mounted) {
+                                  showActionSnackBar(
+                                    context,
+                                    c.status,
+                                    isError: !c.lastCommandSucceeded,
+                                  );
+                                }
+                              },
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           side: BorderSide(color: border(context)),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.play_arrow_outlined,
+                              Icons.play_arrow_rounded,
                               color: green(context),
-                              size: 16,
+                              size: 18,
                             ),
+                            const SizedBox(width: 2),
                             Text(
                               c.activeRelay == i + 1
-                                  ? '${c.seconds} dtk'
-                                  : 'Test 2 dtk',
+                                  ? '${c.seconds} detik'
+                                  : 'Test 2 detik',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: tabularFigures,
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
@@ -260,16 +225,6 @@ class _ControlScreenState extends State<ControlScreen> {
               ],
             ],
           ),
-        ),
-        gap,
-        InfoBanner(c.status),
-        gap,
-        Text(
-          c.live
-              ? 'Firebase • Perintah menunggu konfirmasi ESP32'
-              : 'Sistem Hidroponik • Mode simulasi',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: muted(context), fontSize: 11),
         ),
       ],
     ),
@@ -285,12 +240,12 @@ class _Help extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(icon, color: color, size: 16),
+      Icon(icon, color: color, size: 17),
       const SizedBox(width: 6),
       Expanded(
         child: Text(
           text,
-          style: TextStyle(fontSize: 11, color: muted(context), height: 1.5),
+          style: TextStyle(fontSize: 12, color: muted(context), height: 1.5),
         ),
       ),
     ],
