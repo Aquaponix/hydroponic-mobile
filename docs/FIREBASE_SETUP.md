@@ -6,8 +6,8 @@ Lokasi: Singapore (`asia-southeast1`).
 
 ## Sudah dipasang
 
-- `firebase_core`, `firebase_auth`, `firebase_database`, `google_sign_in`, dan `http`.
-- `lib/firebase_options.dart`, `android/app/google-services.json`, plugin Google Services, izin Internet, minimum Android API 24.
+- `firebase_core`, `firebase_auth`, `firebase_database`, `firebase_messaging`, `flutter_local_notifications`, `google_sign_in`, `http`, dan `shared_preferences`.
+- `lib/firebase_options.dart`, `android/app/google-services.json`, plugin Google Services, izin Internet & `POST_NOTIFICATIONS`, channel FCM `hidroponik_alerts_channel`, ikon status bar `ic_stat_hidroponik`, minimum Android API 24.
 - Login Google dan pemeriksaan `/allowed_users/<uid>` dari server. Akun awal: `nandabagassaputra06@gmail.com`. Izin operator memakai UID akun Firebase dengan login Google dan email terverifikasi.
 - SHA-1 dan SHA-256 debug terdaftar. Sertifikat release harus ditambahkan jika memakai signing key lain.
 - Telemetry langsung, status offline setelah 30 detik, data sensor invalid tetap kosong, dan relay dari snapshot firmware.
@@ -63,3 +63,14 @@ Rules hanya memakai UID, tidak ada fallback ke `allowed_emails`. Data whitelist 
 Tes rules lokal: jalankan `firebase emulators:exec --only database --project demo-hidroponik-whitelist --config firebase.rules-test.json "node test/uid_whitelist_rules_test.cjs"`. Tes hanya memakai emulator localhost dan project demo. UID terdaftar diterima; UID lain dengan email yang sama, email belum diverifikasi, provider password, value false/string, izin email saja, dan akses anonim ditolak.
 
 Penolakan akses: pengguna kembali ke halaman login dengan pesan email belum diizinkan di bawah tombol Google. Sesi akun yang ditolak ditutup; pesan lama dibersihkan saat mencoba login berikutnya. Tes widget memeriksa pesan pada tema terang/gelap di lebar 390 px dan tombol coba login kembali.
+
+## Firebase Cloud Messaging (FCM)
+
+- **Channel Android**: `hidroponik_alerts_channel` (`Importance.high`), ikon status bar `@drawable/ic_stat_hidroponik`.
+- **Topik broadcast**: operator yang login dengan notifikasi aktif otomatis berlangganan topik `hidroponik_alerts`. Saat logout, izin dicabut, atau tombol **Notifikasi Sensor** di Profil dimatikan, perangkat otomatis berhenti berlangganan dan menghapus tokennya dari RTDB.
+- **Penyimpanan token RTDB**: `/fcm_tokens/<uid>/t_<hash>` menyimpan `{ token, platform, updated_at }` hanya untuk UID operator terverifikasi yang terdaftar di `allowed_users`. Deploy ulang rules setelah perubahan dengan `firebase deploy --only database`.
+- **Navigasi saat notifikasi ditekan**: sertakan custom data `screen` (opsional) bernilai `dashboard`, `control`, `calibration`, atau `history` untuk membuka tab terkait secara otomatis.
+- **Cara tes cepat (paket Spark gratis)**:
+  1. Buka aplikasi, login Google, buka **Profil & Pengaturan** → pastikan **Notifikasi Sensor** aktif → tekan **Salin** pada baris **Token FCM**.
+  2. Di Firebase Console → **Messaging** → **Create your first campaign** → **Firebase Notification messages** → isi judul & isi pesan → klik **Send test message** → tempel Token FCM → **Test** (atau kirim kampanye ke **Topic** `hidroponik_alerts`).
+  3. Untuk notifikasi otomatis saat ESP32 mencatat event di `/hidroponik/history`, gunakan Firebase Cloud Functions (memerlukan paket Blaze) atau worker eksternal dengan Firebase Admin SDK; **firmware ESP32 tidak perlu diubah** untuk mengirim FCM langsung.

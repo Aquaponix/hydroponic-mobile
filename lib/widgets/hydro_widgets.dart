@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 Color muted(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? const Color(0xFF94A3B8)
-    : const Color(0xFF64748B);
+    : const Color(0xFF475569);
 Color border(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? const Color(0xFF22332D)
     : const Color(0xFFE2E8F0);
@@ -13,7 +13,17 @@ Color subtle(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     : const Color(0xFFEEF3F0);
 Color green(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? const Color(0xFF4ADE80)
-    : const Color(0xFF008037);
+    : const Color(0xFF15803D);
+Color warning(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? const Color(0xFFFBBF24)
+    : const Color(0xFF9A4306);
+Color danger(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? const Color(0xFFF87171)
+    : const Color(0xFFB91C1C);
+Color infoBlue(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? const Color(0xFF38BDF8)
+    : const Color(0xFF0369A1);
+const tabularFigures = [FontFeature.tabularFigures()];
 const gap = SizedBox(height: 16);
 
 class HydroCard extends StatelessWidget {
@@ -76,28 +86,32 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color ?? (neutral ? muted(context) : green(context));
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: neutral
             ? subtle(context)
             : color == null && Theme.of(context).brightness == Brightness.light
             ? const Color(0xFFDCFCE7)
-            : ink.withValues(alpha: .1),
+            : ink.withValues(alpha: .11),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: ink),
+            Icon(icon, size: 14, color: ink),
             const SizedBox(width: 4),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              color: ink,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -137,7 +151,7 @@ class CardHeading extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                letterSpacing: -.4,
+                letterSpacing: -.2,
               ),
             ),
             if (subtitle != null) ...[
@@ -145,9 +159,9 @@ class CardHeading extends StatelessWidget {
               Text(
                 subtitle!,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: muted(context),
-                  height: 1.4,
+                  height: 1.45,
                 ),
               ),
             ],
@@ -183,76 +197,117 @@ class InfoBanner extends StatelessWidget {
   final String text;
   final IconData icon;
   final bool success;
+  final Color? color;
   const InfoBanner(
     this.text, {
     super.key,
-    this.icon = Icons.info_outline,
+    this.icon = Icons.info_rounded,
     this.success = false,
+    this.color,
   });
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: green(context).withValues(alpha: .07),
-      border: Border.all(color: green(context).withValues(alpha: .2)),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          success ? Icons.verified_user : icon,
-          color: green(context),
-          size: 22,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.5,
-              color: success ? green(context) : muted(context),
-              fontWeight: success ? FontWeight.w600 : FontWeight.w400,
+  Widget build(BuildContext context) {
+    final accent = color ?? green(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: .07),
+        border: Border.all(color: accent.withValues(alpha: .22)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            success ? Icons.verified_user_rounded : icon,
+            color: accent,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: success || color != null ? accent : muted(context),
+                fontWeight: success || color != null
+                    ? FontWeight.w600
+                    : FontWeight.w400,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class PrimaryAction extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData icon;
+  final bool loading;
+  final bool tonal;
   const PrimaryAction(
     this.label, {
     super.key,
     required this.onPressed,
-    this.icon = Icons.save_outlined,
+    this.icon = Icons.save_rounded,
+    this.loading = false,
+    this.tonal = false,
   });
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: onPressed,
-    child: Padding(
+  Widget build(BuildContext context) {
+    final child = Padding(
       padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 20),
+          if (loading)
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                color: tonal
+                    ? green(context)
+                    : Theme.of(context).colorScheme.onPrimary,
+              ),
+            )
+          else
+            Icon(icon, size: 20),
           const SizedBox(width: 9),
           Flexible(
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
       ),
-    ),
-  );
+    );
+    if (tonal) {
+      return FilledButton.tonal(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(double.infinity, 50),
+          backgroundColor: green(context).withValues(alpha: .12),
+          foregroundColor: green(context),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: green(context).withValues(alpha: .28)),
+          ),
+        ),
+        child: child,
+      );
+    }
+    return FilledButton(onPressed: onPressed, child: child);
+  }
 }
 
 class DetailRow extends StatelessWidget {
@@ -267,7 +322,7 @@ class DetailRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: TextStyle(fontSize: 12, color: muted(context)),
+            style: TextStyle(fontSize: 13, color: muted(context)),
           ),
         ),
         const SizedBox(width: 8),
@@ -314,7 +369,13 @@ class _NumberControlState extends State<NumberControl> {
     super.didUpdateWidget(old);
     if (old.value != widget.value &&
         double.tryParse(input.text.replaceAll(',', '.')) != widget.value) {
-      input.text = formatted;
+      final target = formatted;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (double.tryParse(input.text.replaceAll(',', '.')) != widget.value) {
+          input.text = target;
+        }
+      });
     }
   }
 
@@ -336,8 +397,11 @@ class _NumberControlState extends State<NumberControl> {
   }
 
   void setValue(double value) {
-    input.text = value.toStringAsFixed(widget.step < 1 ? 2 : 0);
-    widget.onChanged(value);
+    final clamped = value.clamp(widget.min, widget.max).toDouble();
+    final decimals = widget.step < 1 ? 2 : 0;
+    final normalized = double.parse(clamped.toStringAsFixed(decimals));
+    input.text = normalized.toStringAsFixed(decimals);
+    widget.onChanged(normalized);
   }
 
   Widget valueInput() => TextFormField(
@@ -349,6 +413,7 @@ class _NumberControlState extends State<NumberControl> {
     style: TextStyle(
       fontSize: widget.slider ? 19 : 22,
       fontWeight: FontWeight.w700,
+      fontFeatures: tabularFigures,
     ),
     decoration: InputDecoration(
       isDense: true,
@@ -356,11 +421,30 @@ class _NumberControlState extends State<NumberControl> {
       fillColor: subtle(context),
       suffixText: widget.unit,
       hintText: widget.label,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
       suffixStyle: TextStyle(fontSize: 13, color: muted(context)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: border(context)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: border(context)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: Theme.of(context).colorScheme.primary,
+          width: 1.6,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: danger(context)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: danger(context), width: 1.6),
       ),
     ),
     validator: validate,
@@ -373,8 +457,8 @@ class _NumberControlState extends State<NumberControl> {
   );
 
   Widget adjust(IconData icon, double delta) => SizedBox(
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     child: OutlinedButton(
       style: OutlinedButton.styleFrom(
         padding: EdgeInsets.zero,
@@ -408,7 +492,7 @@ class _NumberControlState extends State<NumberControl> {
       const SizedBox(height: 12),
       Row(
         children: [
-          adjust(Icons.remove, -widget.step),
+          adjust(Icons.remove_rounded, -widget.step),
           const SizedBox(width: 10),
           Expanded(
             child: widget.slider
@@ -428,7 +512,11 @@ class _NumberControlState extends State<NumberControl> {
                       ),
                     ),
                     child: Slider(
-                      value: widget.value,
+                      value: (widget.value.isFinite
+                              ? widget.value
+                              : widget.min)
+                          .clamp(widget.min, widget.max)
+                          .toDouble(),
                       min: widget.min,
                       max: widget.max,
                       divisions: ((widget.max - widget.min) / widget.step)
@@ -439,7 +527,7 @@ class _NumberControlState extends State<NumberControl> {
                 : valueInput(),
           ),
           const SizedBox(width: 10),
-          adjust(Icons.add, widget.step),
+          adjust(Icons.add_rounded, widget.step),
         ],
       ),
     ],
@@ -496,7 +584,7 @@ class Segments extends StatelessWidget {
                           labels[i],
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: selected == i
                                 ? FontWeight.w700
                                 : FontWeight.w500,
@@ -522,23 +610,29 @@ class HydroLogo extends StatelessWidget {
   final double size;
   const HydroLogo({super.key, this.size = 38});
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    padding: EdgeInsets.all(size * .08),
-    decoration: BoxDecoration(
-      color: const Color(0xFFDCFCE7),
-      borderRadius: BorderRadius.circular(size * .28),
-    ),
-    child: Image.asset(
-      assetPath,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      cacheWidth: (size * math.max(2, MediaQuery.devicePixelRatioOf(context)))
-          .ceil(),
-      semanticLabel: 'Logo Hidroponik Pintar',
-    ),
-  );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * .08),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFFC8E5D3) : const Color(0xFFDCFCE7),
+        border: dark
+            ? Border.all(color: const Color(0xFF335744))
+            : null,
+        borderRadius: BorderRadius.circular(size * .28),
+      ),
+      child: Image.asset(
+        assetPath,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        cacheWidth: (size * math.max(2, MediaQuery.devicePixelRatioOf(context)))
+            .ceil(),
+        semanticLabel: 'Logo Hidroponik Pintar',
+      ),
+    );
+  }
 }
 
 class GoogleMark extends StatelessWidget {
@@ -594,8 +688,8 @@ class ProfileAvatar extends StatelessWidget {
       radius: radius + 2,
       backgroundColor: subtle(context),
       child: Icon(
-        Icons.person_outline_rounded,
-        size: radius * 1.3,
+        Icons.person_rounded,
+        size: radius * 1.25,
         color: muted(context),
       ),
     ),
@@ -616,6 +710,23 @@ Future<void> showInformation(BuildContext context, String title, String body) =>
         ],
       ),
     );
+
+void showActionSnackBar(
+  BuildContext context,
+  String message, {
+  bool isError = false,
+}) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? danger(context) : null,
+        duration: const Duration(seconds: 3),
+      ),
+    );
+}
 
 String timerLabel(int seconds) =>
     '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
