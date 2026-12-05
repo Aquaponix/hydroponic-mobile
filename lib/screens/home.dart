@@ -20,12 +20,63 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   int page = 0;
   bool profile = false;
+  bool _historyVisited = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.c.addListener(_checkPendingNotification);
+    _checkPendingNotification();
+  }
+
+  @override
+  void didUpdateWidget(covariant Home oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.c != widget.c) {
+      oldWidget.c.removeListener(_checkPendingNotification);
+      widget.c.addListener(_checkPendingNotification);
+      _checkPendingNotification();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.c.removeListener(_checkPendingNotification);
+    super.dispose();
+  }
+
+  void _checkPendingNotification() {
+    final c = widget.c;
+    if (!c.loggedIn || c.pendingPushMessage == null) return;
+    final msg = c.consumePendingPushMessage();
+    if (msg == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final target = msg.targetTabIndex;
+      setState(() {
+        profile = false;
+        if (target != null && target >= 0 && target <= 3) {
+          page = target;
+          if (target == 3) _historyVisited = true;
+        }
+      });
+      showActionSnackBar(context, msg.displaySummary);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
     if (!c.loggedIn) {
       return LoginScreen(
-        onDemo: c.enterDemo,
+        onDemo: () {
+          setState(() {
+            page = 0;
+            profile = false;
+            _historyVisited = false;
+          });
+          c.enterDemo();
+        },
         onLogin: c.firebase == null ? null : c.login,
         busy: c.signingIn,
         error: c.deniedEmail != null
@@ -39,12 +90,14 @@ class _HomeState extends State<Home> {
       return ProfileScreen(
         c: c,
         onBack: () => setState(() => profile = false),
-        onLogout: () {
+        onLogout: () async {
+          await c.logout();
+          if (!mounted || c.loggedIn) return;
           setState(() {
             profile = false;
             page = 0;
+            _historyVisited = false;
           });
-          c.logout();
         },
       );
     }
@@ -73,7 +126,7 @@ class _HomeState extends State<Home> {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: -.6,
+                          letterSpacing: -.2,
                         ),
                       ),
                       Text(
@@ -83,14 +136,15 @@ class _HomeState extends State<Home> {
                           'Kalibrasi Alat & Sensor',
                           'Riwayat & Log',
                         ][page],
-                        style: TextStyle(color: muted(context), fontSize: 11),
+                        style: TextStyle(color: muted(context), fontSize: 12),
                       ),
                     ],
                   ),
                 ),
                 StatusBadge(
                   c.connectionLabel,
-                  icon: c.online ? Icons.wifi : Icons.wifi_off,
+                  color: c.live && !c.online ? danger(context) : null,
+                  icon: c.online ? Icons.wifi_rounded : Icons.wifi_off_rounded,
                 ),
                 const SizedBox(width: 5),
                 IconButton(
@@ -111,7 +165,9 @@ class _HomeState extends State<Home> {
           ControlScreen(c: c),
           CalibrationScreen(c: c),
           if (c.live)
-            FirebaseHistoryScreen(service: c.firebase!)
+            _historyVisited
+                ? FirebaseHistoryScreen(service: c.firebase!)
+                : const SizedBox.shrink()
           else
             HistoryScreen(c: c),
         ],
@@ -120,30 +176,31 @@ class _HomeState extends State<Home> {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: border(context))),
         ),
-        child: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          currentIndex: page,
-          onTap: (v) => setState(() => page = v),
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          elevation: 0,
-          selectedItemColor: green(context),
-          unselectedItemColor: muted(context),
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
+        child: NavigationBar(
+          selectedIndex: page,
+          onDestinationSelected: (v) => setState(() {
+            page = v;
+            if (v == 3) _historyVisited = true;
+          }),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_rounded),
+              selectedIcon: Icon(Icons.home_rounded),
               label: 'Beranda',
             ),
-            BottomNavigationBarItem(icon: Icon(Icons.tune), label: 'Kontrol'),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.science_outlined),
+            NavigationDestination(
+              icon: Icon(Icons.tune_rounded),
+              selectedIcon: Icon(Icons.tune_rounded),
+              label: 'Kontrol',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.science_rounded),
+              selectedIcon: Icon(Icons.science_rounded),
               label: 'Kalibrasi',
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.history),
+            NavigationDestination(
+              icon: Icon(Icons.history_rounded),
+              selectedIcon: Icon(Icons.history_rounded),
               label: 'Riwayat',
             ),
           ],
