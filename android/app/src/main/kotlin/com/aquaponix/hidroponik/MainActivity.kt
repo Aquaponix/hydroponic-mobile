@@ -1,4 +1,4 @@
-package com.example.iot_hidroponik_app
+package com.aquaponix.hidroponik
 
 import io.flutter.embedding.android.FlutterActivity
 
