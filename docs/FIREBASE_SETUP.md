@@ -1,6 +1,6 @@
 # Integrasi Firebase Android
 
-Project: `hidroponik-iot-2026` (Spark). Aplikasi Android: `com.example.iot_hidroponik_app`.
+Project: `hidroponik-iot-2026` (Spark). Aplikasi Android: `com.aquaponix.hidroponik`.
 Realtime Database: https://hidroponik-iot-2026-default-rtdb.asia-southeast1.firebasedatabase.app
 Lokasi: Singapore (`asia-southeast1`).
 
@@ -74,3 +74,16 @@ Penolakan akses: pengguna kembali ke halaman login dengan pesan email belum diiz
   1. Buka aplikasi, login Google, buka **Profil & Pengaturan** → pastikan **Notifikasi Sensor** aktif → tekan **Salin** pada baris **Token FCM**.
   2. Di Firebase Console → **Messaging** → **Create your first campaign** → **Firebase Notification messages** → isi judul & isi pesan → klik **Send test message** → tempel Token FCM → **Test** (atau kirim kampanye ke **Topic** `hidroponik_alerts`).
   3. Untuk notifikasi otomatis saat ESP32 mencatat event di `/hidroponik/history`, gunakan Firebase Cloud Functions (memerlukan paket Blaze) atau worker eksternal dengan Firebase Admin SDK; **firmware ESP32 tidak perlu diubah** untuk mengirim FCM langsung.
+
+## Signing Tim (Debug Bersama & Release Keystore)
+
+`android/app/build.gradle.kts` mendukung dua konfigurasi signing opsional yang seluruh file kuncinya otomatis di-ignore oleh `android/.gitignore`:
+
+1. **Debug bersama satu tim (`android/app/team-debug.keystore`)**:
+   - Letakkan file `team-debug.keystore` yang dibagikan secara privat oleh ketua proyek ke `android/app/team-debug.keystore`.
+   - Saat file ini ada, `flutter run` dan `flutter build apk --debug` di laptop seluruh anggota tim otomatis memakai SHA-1/SHA-256 yang sama dengan yang sudah terdaftar di Firebase Console (tanpa perlu mendaftarkan SHA tiap laptop satu per satu).
+   - Jika file ini tidak ada, Gradle tetap otomatis memakai `~/.android/debug.keystore` bawaan laptop.
+2. **Release keystore terpisah (`android/key.properties` + `android/app/upload-keystore.jks`)**:
+   - Salin `android/key.properties.example` menjadi `android/key.properties`, isi password/alias sesuai keystore release, dan daftarkan SHA-1/SHA-256 keystore release 1× di Firebase Console lalu unduh ulang `android/app/google-services.json`.
+   - Jika `android/key.properties` belum dibuat, `flutter build apk --release` otomatis memakai konfigurasi `debug` (termasuk `team-debug.keystore` bila tersedia) sehingga APK tetap bisa langsung dipakai login Google di semua HP anggota tim.
+   - **Jangan pernah commit** `team-debug.keystore`, `upload-keystore.jks`, atau `android/key.properties` ke GitHub.

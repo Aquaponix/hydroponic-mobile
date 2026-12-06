@@ -53,13 +53,18 @@ class FirebaseTelemetryService extends ChangeNotifier
     try {
       account = await GoogleSignIn.instance.authenticate();
     } on GoogleSignInException catch (e) {
+      final detail = e.description?.trim();
       if (e.code == GoogleSignInExceptionCode.canceled) {
+        final suffix = (detail != null && detail.isNotEmpty)
+            ? ' ($detail)'
+            : '';
         throw StateError(
-          'Login dibatalkan. Silakan pilih akun Google untuk masuk.',
+          'Login dibatalkan atau ditolak perangkat. Silakan pilih akun Google, atau pastikan SHA/keystore aplikasi cocok$suffix.',
         );
       }
+      final suffix = (detail != null && detail.isNotEmpty) ? ': $detail' : '';
       throw StateError(
-        'Login Google belum berhasil (${e.code.name}). Periksa koneksi dan konfigurasi akun.',
+        'Login Google belum berhasil (${e.code.name}$suffix). Periksa koneksi dan konfigurasi akun.',
       );
     }
     final token = account.authentication.idToken;

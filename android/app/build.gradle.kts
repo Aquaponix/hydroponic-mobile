@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
@@ -5,8 +8,27 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseKeyProperties = Properties()
+val releaseKeyPropertiesFile = rootProject.file("key.properties")
+if (releaseKeyPropertiesFile.exists()) {
+    FileInputStream(releaseKeyPropertiesFile).use { releaseKeyProperties.load(it) }
+}
+val releaseStoreFilePath = releaseKeyProperties.getProperty("storeFile")?.trim()
+val releaseStoreFile = releaseStoreFilePath?.takeIf { it.isNotEmpty() }?.let { file(it) }
+val hasReleaseSigning =
+    releaseStoreFile != null &&
+    releaseStoreFile.exists() &&
+    !releaseKeyProperties.getProperty("storePassword").isNullOrBlank() &&
+    !releaseKeyProperties.getProperty("keyAlias").isNullOrBlank() &&
+    !releaseKeyProperties.getProperty("keyPassword").isNullOrBlank()
+
+// Optional shared debug keystore (gitignored via android/.gitignore `**/*.keystore`).
+// Placing the team keystore at android/app/team-debug.keystore gives all teammates the
+// same SHA-1/SHA-256 during `flutter run` without registering each laptop separately.
+val teamDebugKeystore = file("team-debug.keystore")
+
 android {
-    namespace = "com.example.iot_hidroponik_app"
+    namespace = "com.aquaponix.hidroponik"
     compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
@@ -18,7 +40,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.iot_hidroponik_app"
+        applicationId = "com.aquaponix.hidroponik"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(24, flutter.minSdkVersion)
@@ -32,11 +54,33 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (teamDebugKeystore.exists()) {
+            getByName("debug") {
+                storeFile = teamDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseKeyProperties.getProperty("storePassword")
+                keyAlias = releaseKeyProperties.getProperty("keyAlias")
+                keyPassword = releaseKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                if (hasReleaseSigning) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 }
