@@ -44,7 +44,7 @@ void main() {
   ) async {
     PackageInfo.setMockInitialValues(
       appName: 'Hidroponik Pintar',
-      packageName: 'com.example.iot_hidroponik_app',
+      packageName: 'com.aquaponix.hidroponik',
       version: '2.3.4',
       buildNumber: '27',
       buildSignature: '',
