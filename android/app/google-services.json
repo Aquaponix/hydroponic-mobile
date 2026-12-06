@@ -8,6 +8,43 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:445999836552:android:ea920e8f16f2630e559e3d",
+        "android_client_info": {
+          "package_name": "com.aquaponix.hidroponik"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "445999836552-4sflv08ab6gmsh2fq8f2erdohsl15j93.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aquaponix.hidroponik",
+            "certificate_hash": "650a310f2593232637db1c0bbf7ae49f4dc94a8c"
+          }
+        },
+        {
+          "client_id": "445999836552-vrsu63k8lrkrj7ls6odo3vsf9d60vene.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCszFUpELKnZSpTUggVaG3Cu0T-bfNAAGo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "445999836552-vrsu63k8lrkrj7ls6odo3vsf9d60vene.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:445999836552:android:15bb6c7f670d7459559e3d",
         "android_client_info": {
           "package_name": "com.example.iot_hidroponik_app"
