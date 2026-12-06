@@ -11,7 +11,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
           const MethodChannel('dev.fluttercommunity.plus/package_info'),
           (_) async => <String, dynamic>{
             'appName': 'Hidroponik Pintar',
-            'packageName': 'com.example.iot_hidroponik_app',
+            'packageName': 'com.aquaponix.hidroponik',
             'version': '0.0.0',
             'buildNumber': '0',
             'buildSignature': '',
