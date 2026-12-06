@@ -112,7 +112,7 @@ Konfigurasi project berada di `lib/firebase_options.dart` dan `android/app/googl
 
 1. Cocokkan kedua file dengan project Firebase yang digunakan.
 2. Aktifkan provider Google pada Firebase Authentication.
-3. Daftarkan aplikasi Android dengan application ID `com.example.iot_hidroponik_app` dan sertifikat SHA-1/SHA-256 sesuai signing key.
+3. Daftarkan aplikasi Android dengan application ID `com.aquaponix.hidroponik` dan sertifikat SHA-1/SHA-256 sesuai signing key.
 4. Pastikan akun Google memiliki email terverifikasi, lalu daftarkan UID-nya sebagai boolean `true` di `/allowed_users/<uid>` melalui administrator.
 5. Gunakan aturan akses pada `firebase/database.rules.json`. Akun perangkat dikelola terpisah melalui `/allowed_devices/<uid>`.
 
