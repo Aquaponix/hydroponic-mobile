@@ -11,7 +11,7 @@ class DefaultFirebaseOptions {
 
   static const android = FirebaseOptions(
     apiKey: 'AIzaSyCszFUpELKnZSpTUggVaG3Cu0T-bfNAAGo',
-    appId: '1:445999836552:android:15bb6c7f670d7459559e3d',
+    appId: '1:445999836552:android:ea920e8f16f2630e559e3d',
     messagingSenderId: '445999836552',
     projectId: 'hidroponik-iot-2026',
     databaseURL: 'https://hidroponik-iot-2026-default-rtdb.asia-southeast1.firebasedatabase.app',
