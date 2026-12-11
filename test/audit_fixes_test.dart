@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iot_hidroponik_app/controllers/app_controller.dart';
 import 'package:iot_hidroponik_app/models/telemetry.dart';
+import 'package:iot_hidroponik_app/screens/control_screen.dart';
 import 'package:iot_hidroponik_app/screens/dashboard_screen.dart';
 import 'package:iot_hidroponik_app/screens/firebase_history_screen.dart';
 import 'package:iot_hidroponik_app/screens/home.dart';
@@ -799,6 +800,61 @@ void main() {
             .controller!
             .text,
         '18',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Dashboard shows non-blocking DHT22 warning and ControlScreen warns above 1000 ppm',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1400);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final service = _ConfigurableTelemetryService(
+        snapshot: Telemetry.fromJson({
+          'ph_ok': true,
+          'ph': 6.0,
+          'tds_ok': true,
+          'tds': 900,
+          'dht_ok': false,
+          'state': 'OPTIMAL',
+          'pump5': true,
+        }),
+      );
+      final c = _LiveMockController(service: service, isOnline: true);
+      addTearDown(c.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(false),
+          home: Scaffold(body: DashboardScreen(c: c)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Sensor udara (DHT22) bermasalah · dosing pH/TDS tetap berjalan',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Otomatis'), findsOneWidget);
+
+      c.tds = 1200;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(false),
+          home: Scaffold(body: ControlScreen(c: c)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Sensor SEN0244 mendukung 0–1000 ppm'),
+        findsOneWidget,
       );
       expect(tester.takeException(), isNull);
     },

@@ -30,7 +30,9 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = c.service.current;
-    final sensorsOk = t.phOk && t.tdsOk && t.dhtOk;
+    final waterOk = t.phOk && t.tdsOk;
+    final sensorsOk = waterOk && t.dhtOk;
+    final dhtOnlyFault = waterOk && !t.dhtOk;
     final stateColor = _stateColor(context, t.state);
     final stateNeutral = !c.online || t.state == 'Belum ada data';
     final (modeLabel, modeColor) = _operationMode(context, t.state);
@@ -49,12 +51,18 @@ class DashboardScreen extends StatelessWidget {
           InfoBanner(
             sensorsOk
                 ? 'Semua Sensor Normal'
+                : dhtOnlyFault
+                ? 'Sensor udara (DHT22) bermasalah · dosing pH/TDS tetap berjalan'
                 : 'Periksa sensor: data tidak valid',
             icon: sensorsOk
                 ? Icons.verified_user_rounded
                 : Icons.warning_rounded,
             success: sensorsOk,
-            color: sensorsOk ? null : warning(context),
+            color: sensorsOk
+                ? null
+                : dhtOnlyFault
+                ? warning(context)
+                : danger(context),
           ),
           gap,
         ],

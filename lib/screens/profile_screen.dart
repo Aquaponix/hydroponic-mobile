@@ -151,7 +151,7 @@ class ProfileScreen extends StatelessWidget {
                 'Panduan Kalibrasi & Dosing',
                 'Buffer pH, TDS & pompa',
                 'Panduan Kalibrasi',
-                'Bilas probe sebelum berpindah larutan. Kalibrasi pH dengan buffer 7.00 lalu 4.01. Untuk TDS, gunakan larutan dengan nilai ppm yang diketahui. Uji pompa dengan gelas ukur dan masukkan volume aktual.',
+                'Bilas probe sebelum berpindah larutan. Kalibrasi pH dengan buffer 7.00 lalu 4.00. Untuk TDS, gunakan larutan dengan nilai ppm yang diketahui. Uji pompa dengan gelas ukur dan masukkan volume aktual.',
               ),
               Divider(height: 1, color: border(context)),
               _link(

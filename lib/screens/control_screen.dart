@@ -125,6 +125,14 @@ class _ControlScreenState extends State<ControlScreen> {
                 slider: true,
                 unit: 'ppm',
               ),
+              if (c.tds > 1000) ...[
+                const SizedBox(height: 12),
+                InfoBanner(
+                  'Sensor SEN0244 mendukung 0–1000 ppm. Target di atas 1000 ppm dapat disimpan, tetapi dosing otomatis akan ditahan oleh firmware.',
+                  icon: Icons.warning_amber_rounded,
+                  color: warning(context),
+                ),
+              ],
               const SizedBox(height: 22),
               PrimaryAction(
                 'Simpan Target ke ESP32',
