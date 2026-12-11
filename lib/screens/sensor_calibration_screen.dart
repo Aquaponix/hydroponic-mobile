@@ -17,6 +17,11 @@ class SensorCalibrationScreen extends StatefulWidget {
 }
 
 class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
+  static const _tdsPresetRows = [
+    [342, 500, 707],
+    [1000, 1382, 1500],
+  ];
+
   final formKey = GlobalKey<FormState>();
   AppController get c => widget.c;
 
@@ -30,10 +35,19 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stable =
-        !c.live ||
-        (c.service.current.raw['ph_stable'] == true &&
-            c.service.current.raw['tds_stable'] == true);
+    final phStable = !c.live || c.service.current.raw['ph_stable'] == true;
+    final tdsStable = !c.live || c.service.current.raw['tds_stable'] == true;
+    final anyStable = phStable || tdsStable;
+    final allStable = phStable && tdsStable;
+    final badgeText = !c.live
+        ? 'Stabil · Demo'
+        : allStable
+        ? 'pH & TDS stabil'
+        : phStable
+        ? 'pH stabil'
+        : tdsStable
+        ? 'TDS stabil'
+        : 'Belum stabil';
     return Form(
       key: formKey,
       child: ListView(
@@ -59,11 +73,9 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                       ),
                     ),
                     StatusBadge(
-                      c.live
-                          ? (stable ? 'Stabil' : 'Belum stabil')
-                          : 'Stabil · Demo',
-                      color: stable ? null : warning(context),
-                      icon: stable
+                      badgeText,
+                      color: anyStable ? null : warning(context),
+                      icon: anyStable
                           ? Icons.check_circle_rounded
                           : Icons.hourglass_bottom_rounded,
                     ),
@@ -82,6 +94,7 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                         c.live
                             ? _formatRawVoltage(c.service.current.raw['v_ph'])
                             : '2.512 V',
+                        stable: phStable,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -95,6 +108,7 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                         c.live
                             ? _formatRawVoltage(c.service.current.raw['v_tds'])
                             : '1.420 V',
+                        stable: tdsStable,
                       ),
                     ),
                   ],
@@ -125,9 +139,9 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                 _buffer(
                   context,
                   2,
-                  'Buffer Asam (pH 4.01)',
+                  'Buffer Asam (pH 4.00)',
                   c.displayPh4Voltage,
-                  'Bilas probe, lalu celupkan di buffer pH 4.01.',
+                  'Bilas probe, lalu celupkan di buffer pH 4.00.',
                   'Simpan Kalibrasi pH 4',
                   'CALPH4',
                 ),
@@ -145,51 +159,37 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                   color: infoBlue(context),
                 ),
                 Divider(height: 26, color: border(context)),
-                Row(
-                  children: [
-                    for (final n in [500, 707, 1000]) ...[
-                      if (n != 500) const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            backgroundColor: c.standard == n
-                                ? green(context).withValues(alpha: .1)
-                                : null,
-                            side: BorderSide(
-                              color: c.standard == n
-                                  ? green(context)
-                                  : border(context),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                          ),
-                          onPressed: () =>
-                              update(() => c.standard = n.toDouble()),
-                          child: Text(
-                            '$n ppm',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontFeatures: tabularFigures,
-                              color: c.standard == n
-                                  ? green(context)
-                                  : muted(context),
-                              fontWeight: FontWeight.w600,
-                            ),
+                for (var rowIdx = 0; rowIdx < _tdsPresetRows.length; rowIdx++) ...[
+                  if (rowIdx > 0) const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var i = 0; i < _tdsPresetRows[rowIdx].length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(
+                          child: _tdsPresetButton(
+                            context,
+                            _tdsPresetRows[rowIdx][i],
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  'Pilihan cairan standar umum: 342 (NaCl), 500, 707 (EC 1413 µS/cm), 1000, 1382, dan 1500 ppm — atau masukkan nilai lain (100–2500 ppm).',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: muted(context),
+                    height: 1.45,
+                  ),
                 ),
                 gap,
                 NumberControl(
                   label: 'Nilai Larutan Standar (ppm)',
                   value: c.standard,
                   min: 100,
-                  max: 1000,
+                  max: 2500,
                   step: 1,
                   unit: 'ppm',
                   onChanged: (v) => update(() => c.standard = v),
@@ -332,23 +332,75 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
       ),
     ],
   );
+  Widget _tdsPresetButton(BuildContext context, int n) {
+    final selected = c.standard.round() == n;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        backgroundColor: selected
+            ? green(context).withValues(alpha: .1)
+            : null,
+        side: BorderSide(
+          color: selected ? green(context) : border(context),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(11),
+        ),
+      ),
+      onPressed: () => update(() => c.standard = n.toDouble()),
+      child: Text(
+        '$n ppm',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontFeatures: tabularFigures,
+          color: selected ? green(context) : muted(context),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 class _Readout extends StatelessWidget {
   final String label, value, unit, voltage;
-  const _Readout(this.label, this.value, this.unit, this.voltage);
+  final bool stable;
+  const _Readout(
+    this.label,
+    this.value,
+    this.unit,
+    this.voltage, {
+    required this.stable,
+  });
   @override
   Widget build(BuildContext context) => SoftBox(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: muted(context),
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: muted(context),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Icon(
+              stable
+                  ? Icons.check_circle_rounded
+                  : Icons.hourglass_bottom_rounded,
+              size: 14,
+              color: stable ? green(context) : warning(context),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         Text.rich(

@@ -91,6 +91,22 @@ void main() {
     expect(service.commands.last, 'CALPH7');
     expect(find.text('Kalibrasi pH 7 tersimpan'), findsAtLeastNWidgets(1));
     expect(find.byType(SnackBar), findsOneWidget);
+    for (final preset in [
+      '342 ppm',
+      '500 ppm',
+      '707 ppm',
+      '1000 ppm',
+      '1382 ppm',
+      '1500 ppm',
+    ]) {
+      expect(find.text(preset), findsOneWidget);
+    }
+    await tester.tap(find.text('1382 ppm'));
+    await tester.pump();
+    await tester.tap(find.text('Simpan Kalibrasi TDS'));
+    await tester.pumpAndSettle();
+    expect(service.commands.last, 'CALTDS:1382');
+    expect(c.tdsFactor, closeTo(1382 / 705, .0001));
     await tester.tap(find.text('1000 ppm'));
     await tester.pump();
     await tester.tap(find.text('Simpan Kalibrasi TDS'));
@@ -110,7 +126,7 @@ void main() {
     }
     expect(c.busy, isFalse);
     expect(c.activeRelay, isNull);
-    expect(service.commands, ['CALPH7', 'CALTDS:1000']);
+    expect(service.commands, ['CALPH7', 'CALTDS:1382', 'CALTDS:1000']);
     await tester.enterText(find.byType(TextField), '16');
     await tester.pump();
     await tester.tap(find.text('Simpan Kalibrasi Pompa'));
