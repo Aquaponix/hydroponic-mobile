@@ -35,12 +35,16 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final phStable = !c.live || c.service.current.raw['ph_stable'] == true;
-    final tdsStable = !c.live || c.service.current.raw['tds_stable'] == true;
+    final phStable =
+        !c.live || (c.online && c.service.current.raw['ph_stable'] == true);
+    final tdsStable =
+        !c.live || (c.online && c.service.current.raw['tds_stable'] == true);
     final anyStable = phStable || tdsStable;
     final allStable = phStable && tdsStable;
     final badgeText = !c.live
         ? 'Stabil · Demo'
+        : !c.online
+        ? 'ESP32 Offline'
         : allStable
         ? 'pH & TDS stabil'
         : phStable
@@ -74,8 +78,14 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                     ),
                     StatusBadge(
                       badgeText,
-                      color: anyStable ? null : warning(context),
-                      icon: anyStable
+                      color: c.live && !c.online
+                          ? danger(context)
+                          : anyStable
+                          ? null
+                          : warning(context),
+                      icon: c.live && !c.online
+                          ? Icons.wifi_off_rounded
+                          : anyStable
                           ? Icons.check_circle_rounded
                           : Icons.hourglass_bottom_rounded,
                     ),
@@ -87,13 +97,17 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                     Expanded(
                       child: _Readout(
                         'Sinyal pH',
-                        c.live
+                        !c.live
+                            ? '6.98'
+                            : c.online
                             ? c.service.current.ph?.toStringAsFixed(2) ?? '--'
-                            : '6.98',
+                            : '--',
                         'pH',
-                        c.live
+                        !c.live
+                            ? '2.512 V'
+                            : c.online
                             ? _formatRawVoltage(c.service.current.raw['v_ph'])
-                            : '2.512 V',
+                            : '-- V',
                         stable: phStable,
                       ),
                     ),
@@ -101,13 +115,17 @@ class _SensorCalibrationScreenState extends State<SensorCalibrationScreen> {
                     Expanded(
                       child: _Readout(
                         'Sinyal TDS',
-                        c.live
+                        !c.live
+                            ? '705'
+                            : c.online
                             ? c.service.current.tds?.toStringAsFixed(0) ?? '--'
-                            : '705',
+                            : '--',
                         'ppm',
-                        c.live
+                        !c.live
+                            ? '1.420 V'
+                            : c.online
                             ? _formatRawVoltage(c.service.current.raw['v_tds'])
-                            : '1.420 V',
+                            : '-- V',
                         stable: tdsStable,
                       ),
                     ),

@@ -12,6 +12,9 @@ import 'command_mailbox.dart';
 class FirebaseTelemetryService extends ChangeNotifier
     implements TelemetryService {
   static const int maxHistoryRows = 5000;
+  static const Duration clockInterval = Duration(seconds: 1);
+  static const Duration fallbackSyncInterval = Duration(seconds: 12);
+  static const Duration syncTimeout = Duration(seconds: 8);
   final FirebaseAuth auth;
   final FirebaseDatabase database;
   FirebaseTelemetryService({required this.auth, required this.database});
@@ -21,26 +24,193 @@ class FirebaseTelemetryService extends ChangeNotifier
   String? error;
   String lastCommandStatus = '';
   int offsetMs = 0;
-  final List<StreamSubscription<DatabaseEvent>> _subscriptions = [];
+  StreamSubscription<DatabaseEvent>? _allowedSub;
+  StreamSubscription<DatabaseEvent>? _connectedSub;
+  StreamSubscription<DatabaseEvent>? _offsetSub;
+  StreamSubscription<DatabaseEvent>? _telemetrySub;
   Timer? _clock;
+  Timer? _resubscribeTimer;
   Completer<void>? _pending;
   CommandAcknowledgement? _ack;
   bool _googleInitialized = false;
   bool _disposed = false;
+  bool _telemetryHealthy = true;
+  bool _appInForeground = true;
+  bool _syncing = false;
+  bool _lastReportedOnline = false;
+  int _clockTicks = 0;
+  int _resubscribeAttempts = 0;
+  DateTime? _lastServerActivityAt;
 
   bool get hasSignedInUser => auth.currentUser != null;
   String? get uid => auth.currentUser?.uid;
   String get email => auth.currentUser?.email ?? '';
   String get userName => auth.currentUser?.displayName ?? email;
   String get projectId => database.app.options.projectId;
+  int get serverNowMs => DateTime.now().millisecondsSinceEpoch + offsetMs;
+  int? get telemetryAgeSeconds => current.ageSeconds(serverNowMs);
   bool get online =>
       authorized &&
       connected &&
       current.raw['cloud_ready'] == true &&
-      current.isFresh(DateTime.now().millisecondsSinceEpoch + offsetMs);
+      current.isFresh(serverNowMs);
 
   void _notify() {
     if (!_disposed) notifyListeners();
+  }
+
+  void _applyTelemetryValue(Object? value) {
+    try {
+      current = Telemetry.fromJson(
+        value is Map ? Map<String, dynamic>.from(value) : {},
+      );
+      error = null;
+      _telemetryHealthy = true;
+      _resubscribeAttempts = 0;
+      _resubscribeTimer?.cancel();
+      _resubscribeTimer = null;
+      _lastServerActivityAt = DateTime.now();
+      final result = _ack?.result(current);
+      if (result != null && _pending?.isCompleted == false) {
+        lastCommandStatus = result;
+        _pending!.complete();
+      }
+    } catch (e) {
+      error = e.toString();
+      if (_pending?.isCompleted == false) _pending!.completeError(e);
+    }
+    _lastReportedOnline = online;
+    _notify();
+  }
+
+  void _scheduleTelemetryResubscribe() {
+    if (_disposed || !authorized || _resubscribeTimer != null) return;
+    final delaySec = (_resubscribeAttempts + 1) * 3;
+    final cappedSec = delaySec > 15 ? 15 : delaySec;
+    if (_resubscribeAttempts < 5) _resubscribeAttempts++;
+    _resubscribeTimer = Timer(Duration(seconds: cappedSec), () {
+      _resubscribeTimer = null;
+      if (!_disposed && authorized) {
+        unawaited(syncNow(reconnect: true));
+      }
+    });
+  }
+
+  Future<void> _attachTelemetryListener() async {
+    await _telemetrySub?.cancel();
+    _telemetrySub = null;
+    if (_disposed || !authorized) return;
+    final ref = database.ref('hidroponik/telemetry');
+    try {
+      unawaited(ref.keepSynced(true));
+    } catch (_) {
+      // Ignore if offline persistence/keepSynced is unavailable.
+    }
+    _telemetrySub = ref.onValue.listen(
+      (event) => _applyTelemetryValue(event.snapshot.value),
+      onError: (Object e) {
+        final message = e.toString().toLowerCase();
+        if (message.contains('permission')) {
+          _handleAccessRevoked();
+          return;
+        }
+        error = 'Gagal membaca telemetry: $e';
+        _telemetryHealthy = false;
+        if (_pending?.isCompleted == false) _pending!.completeError(e);
+        _scheduleTelemetryResubscribe();
+        _notify();
+      },
+      onDone: () {
+        if (_disposed || !authorized) return;
+        _telemetryHealthy = false;
+        _scheduleTelemetryResubscribe();
+        _notify();
+      },
+    );
+  }
+
+  void _onClockTick(Timer _) {
+    if (_disposed || !authorized) return;
+    _clockTicks++;
+    final nowOnline = online;
+    final onlineChanged = nowOnline != _lastReportedOnline;
+    if (onlineChanged) {
+      _lastReportedOnline = nowOnline;
+      _notify();
+    } else if (_clockTicks % 5 == 0) {
+      _notify();
+    }
+    if (_appInForeground && (!nowOnline || !_telemetryHealthy)) {
+      final last = _lastServerActivityAt;
+      if (last == null ||
+          DateTime.now().difference(last) >= fallbackSyncInterval) {
+        unawaited(syncNow(reconnect: !connected || !_telemetryHealthy));
+      }
+    }
+  }
+
+  void setForeground(bool foreground) {
+    if (_disposed) return;
+    final resuming = foreground && !_appInForeground;
+    _appInForeground = foreground;
+    if (resuming && authorized) {
+      unawaited(syncNow(reconnect: true));
+    }
+  }
+
+  Future<void> syncNow({bool reconnect = false}) async {
+    if (_disposed || !authorized || _syncing) return;
+    _syncing = true;
+    _lastServerActivityAt = DateTime.now();
+    try {
+      if (reconnect) {
+        try {
+          await auth.currentUser?.getIdToken();
+        } catch (_) {
+          // Ignore transient token refresh failure; RTDB retry will handle it.
+        }
+        if (!connected || !_telemetryHealthy) {
+          try {
+            await database.goOffline();
+          } catch (_) {}
+        }
+        try {
+          await database.goOnline();
+        } catch (_) {}
+        if (!_telemetryHealthy && authorized && !_disposed) {
+          await _attachTelemetryListener();
+        }
+      }
+      final snap = await database
+          .ref('hidroponik/telemetry')
+          .get()
+          .timeout(syncTimeout);
+      if (_disposed || !authorized) return;
+      _applyTelemetryValue(snap.value);
+    } on TimeoutException {
+      if (_disposed || !authorized) return;
+      _telemetryHealthy = false;
+      try {
+        await database.goOffline();
+        await database.goOnline();
+      } catch (_) {}
+      if (authorized && !_disposed) {
+        await _attachTelemetryListener();
+      }
+      _lastReportedOnline = online;
+      _notify();
+    } catch (e) {
+      if (_disposed || !authorized) return;
+      final message = e.toString().toLowerCase();
+      if (message.contains('permission')) {
+        _handleAccessRevoked();
+        return;
+      }
+      _lastReportedOnline = online;
+      _notify();
+    } finally {
+      _syncing = false;
+    }
   }
 
   Future<void> signIn() async {
@@ -92,6 +262,9 @@ class FirebaseTelemetryService extends ChangeNotifier
       _notify();
       return;
     }
+    try {
+      await database.goOnline();
+    } catch (_) {}
     final allowed = await database.ref('allowed_users/${user.uid}').get();
     if (_disposed) return;
     authorized = allowed.value == true;
@@ -99,65 +272,47 @@ class FirebaseTelemetryService extends ChangeNotifier
       _notify();
       return;
     }
-    _subscriptions.add(
-      database.ref('allowed_users/${user.uid}').onValue.listen((event) {
-        if (event.snapshot.value != true && authorized) {
-          _handleAccessRevoked();
-        }
-      }),
-    );
-    _subscriptions.add(
-      database.ref('.info/connected').onValue.listen((event) {
-        connected = event.snapshot.value == true;
+    _allowedSub = database
+        .ref('allowed_users/${user.uid}')
+        .onValue
+        .listen(
+          (event) {
+            if (event.snapshot.value != true && authorized) {
+              _handleAccessRevoked();
+            }
+          },
+          onError: (Object e) {
+            final message = e.toString().toLowerCase();
+            if (message.contains('permission')) {
+              _handleAccessRevoked();
+            }
+          },
+        );
+    _connectedSub = database.ref('.info/connected').onValue.listen((event) {
+      final wasConnected = connected;
+      connected = event.snapshot.value == true;
+      _lastReportedOnline = online;
+      _notify();
+      if (connected && !wasConnected && authorized && !_disposed) {
+        unawaited(syncNow(reconnect: !_telemetryHealthy));
+      }
+    });
+    _offsetSub = database.ref('.info/serverTimeOffset').onValue.listen((
+      event,
+    ) {
+      final nextOffset = (event.snapshot.value as num?)?.toInt() ?? 0;
+      if (nextOffset != offsetMs) {
+        offsetMs = nextOffset;
+        _lastReportedOnline = online;
         _notify();
-      }),
-    );
-    _subscriptions.add(
-      database.ref('.info/serverTimeOffset').onValue.listen((event) {
-        final nextOffset = (event.snapshot.value as num?)?.toInt() ?? 0;
-        if (nextOffset != offsetMs) {
-          offsetMs = nextOffset;
-          _notify();
-        }
-      }),
-    );
-    _subscriptions.add(
-      database
-          .ref('hidroponik/telemetry')
-          .onValue
-          .listen(
-            (event) {
-              try {
-                final value = event.snapshot.value;
-                current = Telemetry.fromJson(
-                  value is Map ? Map<String, dynamic>.from(value) : {},
-                );
-                error = null;
-                final result = _ack?.result(current);
-                if (result != null && _pending?.isCompleted == false) {
-                  lastCommandStatus = result;
-                  _pending!.complete();
-                }
-              } catch (e) {
-                error = e.toString();
-                if (_pending?.isCompleted == false) _pending!.completeError(e);
-              }
-              _notify();
-            },
-            onError: (Object e) {
-              final message = e.toString().toLowerCase();
-              if (message.contains('permission')) {
-                _handleAccessRevoked();
-                return;
-              }
-              error = 'Gagal membaca telemetry: $e';
-              connected = false;
-              if (_pending?.isCompleted == false) _pending!.completeError(e);
-              _notify();
-            },
-          ),
-    );
-    _clock = Timer.periodic(const Duration(seconds: 5), (_) => _notify());
+      }
+    });
+    _telemetryHealthy = true;
+    await _attachTelemetryListener();
+    if (_disposed || !authorized) return;
+    _clockTicks = 0;
+    _lastReportedOnline = online;
+    _clock = Timer.periodic(clockInterval, _onClockTick);
     _notify();
   }
 
@@ -171,7 +326,9 @@ class FirebaseTelemetryService extends ChangeNotifier
   @override
   Future<void> send(String command) async {
     if (!online) {
-      throw StateError('ESP32 offline atau telemetry lebih dari 30 detik.');
+      throw StateError(
+        'ESP32 offline atau telemetry lebih dari ${Telemetry.freshWindowMs ~/ 1000} detik.',
+      );
     }
     if (_pending != null) throw StateError('Tunggu hasil perintah sebelumnya.');
     if (command.length > 63 || !RegExp(r'^[A-Z0-9:+.]+$').hasMatch(command)) {
@@ -289,11 +446,23 @@ class FirebaseTelemetryService extends ChangeNotifier
   Future<void> _stop() async {
     _clock?.cancel();
     _clock = null;
-    for (final subscription in _subscriptions) {
-      await subscription.cancel();
-    }
-    _subscriptions.clear();
+    _resubscribeTimer?.cancel();
+    _resubscribeTimer = null;
+    await _allowedSub?.cancel();
+    _allowedSub = null;
+    await _connectedSub?.cancel();
+    _connectedSub = null;
+    await _offsetSub?.cancel();
+    _offsetSub = null;
+    await _telemetrySub?.cancel();
+    _telemetrySub = null;
     authorized = connected = false;
+    _telemetryHealthy = true;
+    _syncing = false;
+    _lastReportedOnline = false;
+    _clockTicks = 0;
+    _resubscribeAttempts = 0;
+    _lastServerActivityAt = null;
     current = Telemetry.fromJson({});
     if (_pending?.isCompleted == false) {
       _pending!.completeError(StateError('Sesi berakhir.'));

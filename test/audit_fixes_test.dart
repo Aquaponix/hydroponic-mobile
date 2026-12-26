@@ -82,6 +82,10 @@ class _FakeFirebaseService extends ChangeNotifier
   Object? signInError;
   int signOutCalls = 0;
   int historyCalls = 0;
+  int syncCalls = 0;
+  int reconnectSyncCalls = 0;
+  bool foreground = true;
+  int? fakeAgeSeconds;
   final List<String> sentCommands = [];
   List<Map<String, dynamic>> historyRows = [];
 
@@ -96,8 +100,28 @@ class _FakeFirebaseService extends ChangeNotifier
   @override
   String get projectId => 'hidroponik-test-project';
   @override
+  int get serverNowMs => DateTime.now().millisecondsSinceEpoch + offsetMs;
+  @override
+  int? get telemetryAgeSeconds => fakeAgeSeconds ?? current.ageSeconds(serverNowMs);
+  @override
   bool get online =>
       authorized && connected && current.raw['cloud_ready'] == true;
+
+  @override
+  void setForeground(bool value) {
+    final resuming = value && !foreground;
+    foreground = value;
+    if (resuming && authorized) {
+      unawaited(syncNow(reconnect: true));
+    }
+  }
+
+  @override
+  Future<void> syncNow({bool reconnect = false}) async {
+    syncCalls++;
+    if (reconnect) reconnectSyncCalls++;
+    notifyListeners();
+  }
 
   void pushTelemetry(Map<String, dynamic> raw) {
     current = Telemetry.fromJson(raw);
@@ -577,11 +601,18 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('ESP32 offline atau data telemetry lebih dari 30 detik.'),
+        find.text(
+          'ESP32 offline atau data telemetry lebih dari ${Telemetry.freshWindowMs ~/ 1000} detik.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Offline'), findsOneWidget);
+      expect(find.text('Tidak terhubung'), findsOneWidget);
       expect(find.text('OK'), findsNothing);
+      expect(find.textContaining('26.5'), findsNothing);
+      expect(find.textContaining('70.0'), findsNothing);
+      expect(find.textContaining('950'), findsNothing);
+      expect(find.text('SNS ERR'), findsNothing);
     },
   );
 
@@ -853,10 +884,121 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('Sensor SEN0244 mendukung 0–1000 ppm'),
+        find.textContaining('Sensor SEN0244 optimal di 0–1000 ppm'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Lifecycle resume and Dashboard pull-to-refresh trigger live reconnect sync',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1400);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final fb = _FakeFirebaseService()
+        ..signedInUser = true
+        ..authorized = true
+        ..connected = true
+        ..fakeAgeSeconds = 8;
+      fb.pushTelemetry({
+        'cloud_ready': true,
+        'ph_ok': true,
+        'ph': 6.0,
+        'tds_ok': true,
+        'tds': 950,
+        'dht_ok': true,
+        'temp': 26.5,
+        'hum': 68.0,
+        'state': 'OPTIMAL',
+        'pump5': true,
+      });
+      final c = AppController(service: fb, autoRestore: false)..loggedIn = true;
+      addTearDown(c.dispose);
+
+      // Going background then resuming triggers a reconnect sync.
+      c.setAppLifecycleState(false);
+      expect(fb.reconnectSyncCalls, 0);
+      c.setAppLifecycleState(true);
+      expect(fb.reconnectSyncCalls, 1);
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: c,
+          builder: (context, _) => MaterialApp(
+            theme: AppTheme.build(false),
+            home: Home(c),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Diperbarui 8 detik lalu · Tarik ke bawah untuk muat ulang'),
+        findsOneWidget,
+      );
+
+      // Tapping Online badge forces manual reconnect sync.
+      await tester.tap(find.text('Online'));
+      await tester.pumpAndSettle();
+      expect(fb.reconnectSyncCalls, 2);
+
+      // Pull-to-refresh on Dashboard also triggers reconnect sync.
+      await tester.fling(
+        find.byKey(const PageStorageKey('dashboard')),
+        const Offset(0, 350),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(fb.reconnectSyncCalls, greaterThanOrEqualTo(3));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ControlScreen exposes Emergency OFF during DFT rest and immediate wake via Switch',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 1400);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final service = _ConfigurableTelemetryService(
+        snapshot: Telemetry.fromJson({
+          'ph_ok': true,
+          'ph': 6.0,
+          'tds_ok': true,
+          'tds': 950,
+          'state': 'OPTIMAL',
+          'pump5': false,
+        }),
+      );
+      final c = _LiveMockController(service: service, isOnline: true)
+        ..pump = false;
+      addTearDown(c.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(false),
+          home: Scaffold(body: ControlScreen(c: c)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Relay 5 Jeda Otomatis (Siklus DFT)'), findsOneWidget);
+      expect(find.text('Emergency ON'), findsOneWidget);
+      expect(find.text('Emergency OFF'), findsOneWidget);
+
+      await tester.tap(find.text('Emergency OFF'));
+      await tester.pumpAndSettle();
+      expect(service.commands, ['SETPOMPA:0']);
+
+      await tester.tap(find.text('Emergency ON'));
+      await tester.pumpAndSettle();
+      expect(service.commands, ['SETPOMPA:0', 'SETPOMPA:1']);
     },
   );
 }

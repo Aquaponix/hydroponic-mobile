@@ -130,7 +130,19 @@ class _FakeFirebaseForFcm extends ChangeNotifier
   String get projectId => 'hidroponik-iot-2026';
 
   @override
+  int get serverNowMs => DateTime.now().millisecondsSinceEpoch + offsetMs;
+
+  @override
+  int? get telemetryAgeSeconds => current.ageSeconds(serverNowMs);
+
+  @override
   bool get online => authorized && connected;
+
+  @override
+  void setForeground(bool foreground) {}
+
+  @override
+  Future<void> syncNow({bool reconnect = false}) async {}
 
   void revoke() {
     accessRevoked = true;

@@ -18,10 +18,14 @@ void main() {
   });
   test('Online requires recent timestamp, including bounded future skew', () {
     final t = Telemetry.fromJson({'ts': 100000});
-    expect(t.isFresh(129999), isTrue);
-    expect(t.isFresh(130000), isFalse);
-    expect(t.isFresh(90000), isFalse);
+    expect(t.isFresh(100000 + Telemetry.freshWindowMs - 1), isTrue);
+    expect(t.isFresh(100000 + Telemetry.freshWindowMs), isFalse);
+    expect(t.isFresh(100000 - Telemetry.maxFutureSkewMs), isTrue);
+    expect(t.isFresh(100000 - Telemetry.maxFutureSkewMs - 1), isFalse);
+    expect(t.ageSeconds(100000 + 7500), 7);
+    expect(t.ageSeconds(99000), 0);
     expect(Telemetry.fromJson({}).isFresh(100000), isFalse);
+    expect(Telemetry.fromJson({}).ageSeconds(100000), isNull);
   });
   test(
     'A matching command, increasing sequence and same boot are required',

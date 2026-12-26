@@ -1,4 +1,6 @@
 class Telemetry {
+  static const int freshWindowMs = 20000;
+  static const int maxFutureSkewMs = 5000;
   final double? ph, tds, temp, hum;
   final double spPh, spTds;
   final bool phOk, tdsOk, dhtOk, pump5;
@@ -41,7 +43,14 @@ class Telemetry {
     final ts = raw['ts'];
     if (ts is! num) return false;
     final age = nowMs - ts;
-    return age >= -5000 && age < 30000;
+    return age >= -maxFutureSkewMs && age < freshWindowMs;
+  }
+
+  int? ageSeconds(int nowMs) {
+    final ts = raw['ts'];
+    if (ts is! num) return null;
+    final diffMs = nowMs - ts.toInt();
+    return diffMs <= 0 ? 0 : diffMs ~/ 1000;
   }
 }
 

@@ -123,6 +123,8 @@ class _HomeState extends State<Home> {
                     children: [
                       const Text(
                         'Hidroponik Pintar',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -136,15 +138,23 @@ class _HomeState extends State<Home> {
                           'Kalibrasi Alat & Sensor',
                           'Riwayat & Log',
                         ][page],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: muted(context), fontSize: 12),
                       ),
                     ],
                   ),
                 ),
-                StatusBadge(
-                  c.connectionLabel,
-                  color: c.live && !c.online ? danger(context) : null,
-                  icon: c.online ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+                InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: c.live ? () => c.syncNow(reconnect: true) : null,
+                  child: StatusBadge(
+                    c.connectionLabel,
+                    color: c.live && !c.online ? danger(context) : null,
+                    icon: c.online
+                        ? Icons.wifi_rounded
+                        : Icons.wifi_off_rounded,
+                  ),
                 ),
                 const SizedBox(width: 5),
                 IconButton(

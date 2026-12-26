@@ -43,6 +43,7 @@ class AppController extends ChangeNotifier {
   bool get canCalibrate => !live || (online && calibrationReady);
   bool get isTestingPump => activeRelay != null || seconds > 0;
   String get connectionLabel => live ? (online ? 'Online' : 'Offline') : 'Demo';
+  int? get telemetryAgeSeconds => live ? firebase?.telemetryAgeSeconds : 0;
   String? get fcmToken => live ? pushNotifications?.token : null;
   bool get fcmPermissionDenied =>
       live && (pushNotifications?.permissionDenied ?? false);
@@ -183,6 +184,8 @@ class AppController extends ChangeNotifier {
       }
       if (firebase!.error != null) {
         status = formatError(firebase!.error!);
+      } else if (status.startsWith('Gagal membaca telemetry:')) {
+        status = defaultStatus;
       }
       if (t.pump5 || !online) calibrationReady = false;
     }
@@ -343,6 +346,21 @@ class AppController extends ChangeNotifier {
   final List<double> volumes = [20, 20, 20, 20];
   final Set<int> calibratedPumps = {};
   void refresh() => _notify();
+
+  Future<void> syncNow({bool reconnect = false}) async {
+    if (_disposed) return;
+    if (live && firebase != null) {
+      await firebase!.syncNow(reconnect: reconnect);
+    }
+    _notify();
+  }
+
+  void setAppLifecycleState(bool resumed) {
+    if (_disposed) return;
+    if (live && firebase != null) {
+      firebase!.setForeground(resumed);
+    }
+  }
 
   Future<bool> _sendUnlocked(String cmd) async {
     try {
